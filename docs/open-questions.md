@@ -9,7 +9,7 @@
 - Règlement général et règlements tournoi validés.
 - Accès transport, stationnement, accessibilité et consignes d’installation.
 - Photos et résultats historiques accompagnés de sources et autorisations explicites.
-- Accès effectif aux fichiers Drive ; le dossier a été identifié mais la recherche de son contenu est vide. Lecture des sous-dossiers photo non aboutie pendant la consultation initiale.
+- Accès effectif aux fichiers Drive ; le dossier a été identifié mais la recherche de son contenu est vide. Les albums GAME 24, 25 et 26 ont été repérés après une lecture initialement lente ; leurs preuves de publication restent à obtenir.
 
 ## Décisions fonctionnelles
 

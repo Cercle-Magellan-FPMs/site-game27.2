@@ -13,6 +13,8 @@ Vérifications locales du 29 novembre 2026 :
 
 Un défaut de scripts bloqués par CSP a été détecté pendant les premiers tests et corrigé par des modules JavaScript locaux externes, sans autoriser les scripts inline.
 
+La première exécution CI Linux a révélé une attente du serveur de test sur une adresse différente de celle interrogée. La configuration impose désormais HOST=127.0.0.1 et PORT=4321 pour rendre le démarrage reproductible.
+
 ## Limites
 
 Docker n’est pas installé sur le poste : la construction et le smoke test du conteneur sont délégués à la CI. Le succès du build Node ne prouve pas à lui seul celui de Docker. Les tests axe ne constituent pas une certification exhaustive d’accessibilité ; la lecture avec technologies d’assistance, le zoom natif et les autres navigateurs devront compléter la recette de staging.

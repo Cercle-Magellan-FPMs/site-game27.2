@@ -4,6 +4,8 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:4321' },
   webServer: {
     command: 'npm run start',
+    env: { HOST: '127.0.0.1', PORT: '4321' },
+    stdout: 'pipe',
     url: 'http://127.0.0.1:4321/health',
     reuseExistingServer: !process.env.CI,
   },
