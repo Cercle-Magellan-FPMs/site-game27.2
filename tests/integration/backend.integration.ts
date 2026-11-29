@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -561,7 +563,7 @@ describe('MFA and scoped authorisation services and HTTP routes', () => {
   });
   it('initialises the first superadmin using an expiring one-use CLI secret, refuses a second, and still requires MFA', async () => {
     const a = await account();
-    const path = '/private/tmp/game-bootstrap-' + randomUUID();
+    const path = join(tmpdir(), 'game-bootstrap-' + randomUUID());
     execFileSync(
       process.execPath,
       ['--import', 'tsx', 'scripts/admin.ts', 'prepare-bootstrap', '--output', path],
