@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { backendEnabled } from '../server/config';
 import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/600.css';
 import '@fontsource/poppins/800.css';
@@ -64,6 +65,11 @@ const nav = [
         ))}
       </nav>
       <div class="header-actions">
+        {backendEnabled() && (
+          <a class="account-link" href={`/${lang}/account/`}>
+            {t(lang, 'Mon compte', 'My account')}
+          </a>
+        )}
         <a class="language" data-language={other} href={alternate} lang={other}>
           {other.toUpperCase()}
         </a>

@@ -1,3 +1,4 @@
+# Local development only. Dokploy uses the Dockerfile and separate managed services.
 services:
   web:
     image: node:26-bookworm-slim
@@ -8,6 +9,9 @@ services:
     volumes:
       - .:/app
       - dependencies:/app/node_modules
+    env_file:
+      - path: .env
+        required: false
     environment:
       HOST: 0.0.0.0
       PORT: 4321
@@ -15,12 +19,19 @@ services:
     image: postgres:18-bookworm
     profiles: [backend]
     environment:
-      POSTGRES_DB: game_local
-      POSTGRES_USER: game_local
+      POSTGRES_DB: game_dev
+      POSTGRES_USER: game_db_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      GAME_MIGRATION_PASSWORD: ${GAME_MIGRATION_PASSWORD:-}
+      GAME_APP_PASSWORD: ${GAME_APP_PASSWORD:-}
     volumes:
       - database:/var/lib/postgresql
-    # No host port: database stays on the Compose network.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+  mail:
+    image: axllent/mailpit:v1.34.0
+    profiles: [backend]
+    ports:
+      - '127.0.0.1:8025:8025'
 volumes:
   dependencies:
   database:

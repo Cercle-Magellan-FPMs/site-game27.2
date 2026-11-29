@@ -6,7 +6,7 @@ Node 26 LTS ; HTTP interne sur 4321 ; entrée `dist/server/entry.mjs`. Le conten
 
 ## Développement
 
-`npm ci && npm run dev`, ou `docker compose up web`. Le port Compose est lié à localhost. Pour préparer PostgreSQL, utiliser le profil `backend` et un mot de passe local non vide dans `.env`. Ne pas exposer le port de la base. La base optionnelle n’est pas utilisée par le site actuel.
+`npm ci && npm run dev`, ou `docker compose up web`. Le port Compose est lié à localhost. Pour préparer PostgreSQL, utiliser le profil `backend` et un mot de passe local non vide dans `.env`. Ne pas exposer le port de la base. Les parcours de compte utilisent désormais cette base ; le site public reste indépendant de sa disponibilité.
 
 ## Dokploy — procédure future manuelle
 
@@ -23,3 +23,17 @@ Le dépôt contient uniquement une CI de tests, sans credentials, commande de d�
 Secrets par variables d’environnement privées, jamais dans l’image ou Git. Migrations versionnées exécutées par une étape dédiée, sauvegarde préalable et stratégie de compatibilité des versions. Stockage média durable indépendant des conteneurs ; aucune dépendance au partage source.
 
 Prévoir sauvegarde PostgreSQL chiffrée, sauvegarde des médias et preuve de restauration en staging avant activation des inscriptions. Fixer RPO/RTO, durée de rétention, alertes de disponibilité et SMTP, rotation de secrets et procédure de passation. Les logs doivent exclure cookies, jetons et coordonnées inutiles.
+
+## Phase 2 — services dédiés de développement
+
+Réutiliser exclusivement l’application existante Site GAME dev, domaine HTTPS actuel, port HTTP interne 4321, stage Docker `runtime`, un réplica et Auto Deploy désactivé. Ne pas employer `compose.yaml` pour le déploiement Dokploy.
+
+Services dédiés dans ce seul projet : PostgreSQL 18 `game-dev-db`, sans port hôte, volume sur `/var/lib/postgresql` ; Mailpit versionné `game-dev-mail`, SMTP interne et UI privée sur la boucle locale VM:8025. Consultation via tunnel SSH administrateur uniquement, jamais via DNS/NPM public.
+
+Configurer en privé DATABASE_URL avec le rôle runtime non-superutilisateur et Better Auth avec l’origine HTTPS réelle. Ne pas ajouter MIGRATION_DATABASE_URL au runtime ; utiliser le rôle de migration seulement pendant les opérations contrôlées. Pool par défaut : 5 connexions par processus.
+
+Séquence : vérifier absence de déploiement automatique de production sur le dépôt/branche, tests complets, push main, sauvegarde privée des paramètres, migrations et seed manuels via accès interne/SSH, déploiement Dokploy, `/health` et `/ready`, comptes fictifs et emails Mailpit, contrôle des logs/ressources et des autres services. Ne jamais publier de secret ou modifier NPM/DNS/pfSense/Kubernetes pour résoudre une erreur.
+
+Le staging impose APP_ENV=staging, PUBLIC_SIGNUP_ENABLED=false et REAL_DATA_COLLECTION_ENABLED=false. La phase 2 ne propose aucune inscription événement, équipe ou paiement. Les secrets locaux et snapshots Dokploy restent hors Git avec permissions 600.
+
+Le rollback vers l’image phase 1 conserve PostgreSQL et son volume : ses tables supplémentaires sont compatibles avec cette version qui ne les utilise pas. Ne supprimer aucun volume ou migration. Une destination indépendante de sauvegarde n’étant pas encore disponible, la capacité préparée et testée ne constitue pas une sauvegarde automatisée active.

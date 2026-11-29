@@ -1,53 +1,60 @@
 # GAME — plateforme multi-éditions
 
-Phase 1 du GAME 27, LAN du Cercle Magellan. Site public FR/EN, Astro SSR Node, design system et maquettes explicitement non fonctionnelles. Aucun compte, inscription, paiement ou collecte de coordonnées n’est activé.
+Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN et phase 2 : comptes, profils, sessions, MFA et RBAC par UUID d’édition/tournoi. Aucun SSO externe.
 
-## Démarrer
+Le déploiement autorisé reste exclusivement **Site GAME dev**. Le staging exige des invitations fictives ; inscriptions au GAME, équipes et paiements ne sont pas implémentés. Aucune collecte personnelle réelle avant validation de la confidentialité et de la conservation.
 
-Node 26 LTS et npm. Les versions applicatives exactes sont enregistrées dans `package.json` et `package-lock.json`.
+## Installation
+
+Node 26 LTS et npm. Versions exactes dans package.json/lockfile.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Ouvrir http://localhost:4321/fr/ ou http://localhost:4321/en/. Aucun `.env`, serveur de base de données ou service email n’est requis. Pour les options locales : copier `.env.example` en `.env` sans y placer de secrets de production.
+Sans `DATABASE_URL`, le site public reste consultable et les comptes sont indisponibles. Pour le backend, configurer les variables privées décrites dans `.env.example`. Exporter l’environnement dans le terminal ou utiliser `node --env-file=.env ...` ; ne pas commiter `.env`.
+
+PostgreSQL doit disposer d’un compte `game_migrate` propriétaire du schéma et d’un compte d’exécution non-superutilisateur `game_dev`. En local, `docker compose --profile backend up database mail` initialise ces rôles à partir de mots de passe locaux privés, avec un volume PG18 au bon emplacement. Utiliser `DATABASE_URL` avec le DNS `database` depuis le conteneur web, et le SMTP local `mail:1025` ; Mailpit est consultable sur localhost:8025. Ne pas utiliser ce Compose sur Dokploy.
+
+## Schéma et développement
+
+```sh
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Les migrations utilisent `MIGRATION_DATABASE_URL` (opérateur uniquement), ou `DATABASE_URL` en environnement de test. Elles ne sont jamais lancées par chaque instance web. Le seed est idempotent : GAME 27, ses trois tournois, rôles et permissions ; aucun compte administrateur ou mot de passe par défaut.
+
+Les UUID stables en DB sont associés aux identifiants historiques de `src/content` via `resource-ids.ts`. Le site public continue à utiliser ses contenus vérifiés ; le CMS et leur remplacement complet restent en phase 3.
+
+## Vérifier
+
+Configurer `TEST_DATABASE_URL` vers une vraie base PostgreSQL 18 **isolée nommée game_test**. Ces tests réinitialisent exclusivement leurs tables de comptes fictifs. Ne jamais utiliser une base de production.
 
 ```sh
 npm run check
 npm test
+npm run test:integration
 npm run build
-npm start
 npx playwright install chromium
 npm run test:e2e
+npm run test:backup
 ```
 
-La suite navigateur démarre automatiquement le serveur compilé. `npm run build` doit donc la précéder. Les rapports sont dans `test-results/` en cas d’échec.
+Les tests d’intégration démarrent un SMTP local sans relais. Avec `TEST_DATABASE_URL`, Playwright démarre sa fixture SMTP/boîte de test et le serveur compilé ; sans cette variable, seuls les contrôles vitrine fonctionnent. La suite backend navigateur ne doit pas être considérée exécutée si cette variable est absente.
 
-## Docker
+La restauration chiffrée de test exige age et les clients PostgreSQL 18 (`PG_BIN_DIR` si nécessaire). La CI exécute typage, tests unitaires, intégration, restauration chiffrée, Playwright et Docker. Elle n’a aucune étape de déploiement.
 
-```sh
-docker compose up web
-docker build -t game:local .
-docker run --rm -p 127.0.0.1:4321:4321 game:local
-```
+## Exploitation
 
-Le profil optionnel `backend` prépare PostgreSQL : définir un mot de passe local non vide puis `docker compose --profile backend up`. Sans mot de passe, PostgreSQL refuse de démarrer ; le site public n’en dépend pas. Le port PostgreSQL n’est pas publié sur l’hôte.
+- `/health` : processus ; `/ready` : connexion DB, migration présente et SMTP joignable.
+- `/{fr|en}/account/` : compte, profil et sécurité.
+- `/{fr|en}/admin/` : utilisateurs, rôles et audit ; MFA effective requise.
+- Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=false`, `REAL_DATA_COLLECTION_ENABLED=false`.
+- Première attribution superadmin : uniquement via CLI, compte vérifié, secret éphémère à usage unique et MFA obligatoire.
 
-## Contenus et routes
+Lire [authentification](docs/authentication.md), [sécurité](docs/security.md), [sauvegardes/restauration](docs/backup-restore.md), [déploiement](docs/deployment.md), [architecture](docs/architecture.md), [permissions](docs/permissions.md) et [questions ouvertes](docs/open-questions.md).
 
-Les données de départ sont dans `src/content/`, validées avec Zod et exposées via `ContentRepository`. Les pages n’accèdent pas directement aux fichiers d’édition. À cette phase, éditer les contenus nécessite un build ; l’administration dynamique sera ajoutée en phase 3 en conservant ce contrat.
-
-- `/{fr|en}/` : édition mise en avant.
-- `/{fr|en}/editions/game-27/` : édition et tournois.
-- `/{fr|en}/maquettes/{participant|equipe|inscription|administration}/` : démonstrations sans enregistrement, exclues de l’indexation.
-- `/{fr|en}/design-system/` : palette et composants.
-- `/health` : vérification technique sans données privées.
-
-Le français est le défaut. Le choix de langue est mémorisé pendant un an ; les routes explicites priment sur le cookie.
-
-## Passation
-
-Lire `docs/architecture.md`, `docs/data-model.md`, `docs/permissions.md`, `docs/roadmap.md`, `docs/deployment.md`, `docs/open-questions.md` et `docs/resources.md`.
-
-La CI vérifie la qualité et l’image Docker ; elle ne déploie rien. Aucun changement au réseau ou au reverse proxy n’est nécessaire à cette livraison. Aucun webhook Dokploy n’est ajouté.
+Aucune destination de sauvegarde indépendante n’est encore configurée. Les outils et un test réel de restauration sont fournis ; aucune sauvegarde automatisée hors site n’est revendiquée.

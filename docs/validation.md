@@ -20,3 +20,16 @@ La première exécution CI Linux a révélé une attente du serveur de test sur 
 Docker n’est pas installé sur le poste : la construction et le smoke test du conteneur sont délégués à la CI. Le succès du build Node ne prouve pas à lui seul celui de Docker. Les tests axe ne constituent pas une certification exhaustive d’accessibilité ; la lecture avec technologies d’assistance, le zoom natif et les autres navigateurs devront compléter la recette de staging.
 
 Aucun test de charge, d’authentification ou de droits d’un backend réel n’est revendiqué pour cette phase. Les scénarios d’isolation serveur obligatoires des futures phases sont dans `permissions.md` et `roadmap.md`. Aucun test ni déploiement n’a été exécuté sur la production.
+
+## Phase 2 — validation locale
+
+Le 29 novembre 2026, PostgreSQL 18 réel et données exclusivement fictives :
+
+- Typage Astro/TypeScript : 59 fichiers, aucun diagnostic.
+- 8 tests unitaires ; 16 tests d’intégration services et HTTP : authentification, email et liens expirables à usage unique, profil E.164, sessions, invitations fermées, MFA et anciennes sessions sans preuve, récupération, bootstrap, CSRF, limitation des tentatives, permissions et isolation UUID entre éditions/tournois.
+- Sauvegarde chiffrée age puis restauration réelle dans une base temporaire distincte : six comptages de tables identiques.
+- Build SSR réussi ; 14 scénarios Playwright FR/EN, desktop/mobile, parcours complets avec SMTP de test et PostgreSQL, QR TOTP, administration, régressions vitrine et analyses axe WCAG A/AA.
+- Le contrôle axe a permis de corriger l’accès clavier aux tableaux administratifs défilants sur mobile.
+- Aucun compte réel ni administrateur de staging créé par ces tests locaux. Les comptes administratifs des tests sont limités à la base isolée `game_test`.
+
+La CI exécute aussi une construction Docker et un smoke test du processus sans secrets ni migrations automatiques. Les vérifications du déploiement réel sont effectuées séparément, uniquement sur GAME dev. Aucune sauvegarde distante ou planification n’est active : le stockage et les modalités seront choisis ultérieurement.

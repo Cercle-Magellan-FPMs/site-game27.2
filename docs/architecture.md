@@ -1,37 +1,34 @@
-# Architecture
+# Architecture — phases 1 et 2
 
-## État livré
+## Monolithe modulaire
 
-Monolithe modulaire Astro SSR, adaptateur Node standalone, TypeScript strict, Tailwind via Vite et validation Zod. La partie publique est rendue côté serveur ; les seuls scripts client gèrent navigation mobile, préférence linguistique et compte à rebours. React n’est pas nécessaire pour les interactions présentes.
+Astro SSR avec adaptateur Node standalone, TypeScript strict, Tailwind, interfaces FR/EN et scripts client ciblés. Le design system public est conservé. Better Auth et PostgreSQL ne sont sollicités que par les parcours backend ; les pages publiques restent disponibles sans base.
 
-Le choix SSR permet de remplacer les contenus embarqués par des lectures PostgreSQL à l’exécution. En phase 1 uniquement, les contenus sont compilés avec l’application : il ne s’agit pas encore d’un CMS sans redéploiement.
+| Couche                        | Responsabilité                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Pages, layouts, composants    | Rendu, navigation, design system ; aucune décision de permissions côté client.                          |
+| Contenus et ContentRepository | Données publiques initiales validées Zod ; adaptateur PostgreSQL complet prévu en phase 3.              |
+| server/config                 | Variables privées validées, distinction local/test/staging/production, origine fixe et limites de pool. |
+| server/db                     | Pool PG limité à 5 connexions par défaut, schéma Drizzle et correspondance des IDs.                     |
+| server/auth                   | Better Auth, Drizzle adapter, MFA par session, vérification du compte et session DB.                    |
+| server/services               | Profils, permissions, utilisateurs, transactions et audit.                                              |
+| server/notifications          | SMTP privé, modèles FR/EN et readiness sans détail d’infrastructure.                                    |
+| Routes API                    | Origine, JSON/Zod, contrôle d’accès, erreurs publiques minimales et no-store.                           |
 
-## Frontières
+## Données et migrations
 
-- `src/pages` : routes, statut HTTP et composition des pages.
-- `src/layouts`, `src/components`, `src/styles` : design system et présentation.
-- `src/content` : contenus initiaux, schémas et ressources publiables.
-- `src/lib/content-repository.ts` : contrat public de consultation, filtrage des brouillons et isolation par édition.
-- `src/lib/i18n.ts` : interface, langues et chemins.
+PostgreSQL 18 dédié. `db:migrate` est une commande opérateur, avec une connexion et un rôle distinct du runtime. Aucune migration automatique au démarrage ou par réplica. Drizzle journalise les migrations ; le seed est idempotent et ne crée aucun utilisateur.
 
-Les futurs modules serveur `auth`, `authorization`, `db`, `services` et `notifications` devront rester distincts. Les handlers HTTP appelleront des services validant les entrées et les permissions ; ils ne devront pas contenir les règles métier. Ne pas créer d’API d’authentification ou d’écriture factice en phase 1.
+Les contenus gardent leurs IDs historiques ; `resource-ids.ts` établit une correspondance explicite et stable vers les UUID DB. Les permissions utilisent uniquement ces UUID. Les pages publiques n’annoncent pas de capacité d’administration de contenu avant la phase 3.
 
-## Contrat de contenu
+## Authentification
 
-`ContentRepository` expose édition mise en avant, édition par slug, archives, liste des tournois et tournoi par édition/slug. Les identifiants restent stables lors d’un changement de slug. Le futur adaptateur Drizzle remplira le même contrat avec des données publiées. Une fixture de seconde édition servira aux tests d’isolation, sans créer une fausse archive publique.
+Better Auth gère mots de passe, cookies, sessions, vérifications, récupération et TOTP. Pas de SSO. Les clés restent en paramètres privés Dokploy. La preuve de second facteur appartient à une session précise et est écrite uniquement après succès de la vérification native. Les lectures de session, statut du compte et permissions ne sont pas mises en cache dans des cookies.
 
-Le modèle sera enrichi pour programme, pages et médias administrables. Les contenus initiaux ont des traductions FR/EN complètes. `translatedContent` représente explicitement une traduction manquante : texte français, langue réelle et indicateur `missing`. Toute future vue utilisant ce remplacement devra afficher un libellé traduit « Traduction indisponible — contenu français » et `lang="fr"` sur le texte ; ne jamais masquer l’absence de traduction.
+Les mutations de profil, permissions, état de compte et audit utilisent des transactions. Les liens de vérification emploient un registre de consommation atomique en complément du JWT Better Auth, sans réimplémenter la signature ni le stockage de mots de passe. Les liens privés passent par un fragment puis POST, pour éviter leur journalisation dans les URL HTTP.
 
-## Sécurité et absence de collecte
+## Préparation des phases suivantes
 
-Les maquettes ne comportent aucun champ de saisie ni formulaire et leurs actions sont désactivées. Aucun stockage de profil, service d’authentification, outil analytique ou intégration de paiement n’est présent. Un cookie de préférence linguistique est le seul cookie applicatif explicitement créé ; aucune session Astro n’est utilisée.
+Le RBAC peut recevoir des permissions spécialisées sans branchement par nom de rôle. `ensureTournamentRole` crée idempotemment un groupe borné à l’UUID d’un tournoi ; la future création de tournoi devra l’intégrer dans sa transaction métier. Les contrôles financiers, équipes, inscriptions, formulaires et CMS n’existent pas encore et ne sont pas présentés comme opérationnels.
 
-Les valeurs éditoriales sont rendues comme texte échappé. Aucun HTML administrable arbitraire n’est accepté. CSP limite les ressources à l’origine, interdit frames et soumissions de formulaires ; les scripts Astro sont des ressources locales. En phase backend, adapter `form-action` et les règles nécessaires sans supprimer globalement la CSP. Les en-têtes HTTPS/HSTS restent du ressort du reverse proxy existant.
-
-## Phases suivantes
-
-PostgreSQL + Drizzle (migrations versionnées), Better Auth autonome et SMTP sont les choix retenus. Aucun code cryptographique maison. Zod et libphonenumber-js assureront la validation et la normalisation E.164 ; Belgique par défaut. Better Auth assurera vérification email, sessions, révocation, changement email et récupération de mot de passe. Ajouter TOTP et codes de secours, avec MFA vérifiée à chaque accès administratif.
-
-Les services futurs géreront transactions PostgreSQL, idempotence, verrouillage des ressources à capacité limitée, outbox d’emails et journal d’audit. Un moteur de paiement n’est pas choisi ; un port fournisseur isolera références, tentatives et remboursements.
-
-Avant la collecte : politique de conservation validée, demandes d’export/suppression, minimisation, contrôles d’accès serveur, CSRF/origin, rate limiting partagé, validation des téléversements et restauration testée.
+La future gestion des contenus conservera le contrat public, ajoutera les brouillons FR/EN et l’indication explicite des traductions manquantes. Pour les notifications de grande volumétrie, prévoir une outbox durable et des reprises ; la phase 2 utilise des envois SMTP directs à Mailpit privé.

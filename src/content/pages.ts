@@ -225,15 +225,15 @@ export const pages: Record<string, PageContent> = {
   confidentialite: {
     title: p('Confidentialité.', 'Privacy.'),
     intro: p(
-      'Cette version est un site d’information. Les comptes, inscriptions et paiements ne sont pas activés.',
-      'This version is an information website. Accounts, registration and payments are not enabled.',
+      'Le site public informe sur le GAME. L’espace de comptes du staging est réservé aux invitations fictives de test. Les inscriptions au GAME et les paiements ne sont pas activés.',
+      'The public website provides GAME information. Staging accounts are restricted to fictional test invitations. Event registration and payments are not enabled.',
     ),
     blocks: [
       {
         title: p('Navigation', 'Browsing'),
         text: p(
-          'Aucun outil publicitaire, traceur analytique ou contenu tiers intégré n’est ajouté. Les polices et images sont servies localement. Un cookie game-language conserve votre choix de langue pendant un an.',
-          'No advertising tools, analytics trackers or embedded third-party content are added. Fonts and images are served locally. A game-language cookie remembers your language choice for one year.',
+          'Aucun outil publicitaire, traceur analytique ou contenu tiers intégré n’est ajouté. Les polices et images sont servies localement. Un cookie game-language conserve votre choix de langue pendant un an. Les comptes de test utilisent aussi les cookies de session et de MFA sécurisés de Better Auth.',
+          'No advertising tools, analytics trackers or embedded third-party content are added. Fonts and images are served locally. A game-language cookie remembers your language choice for one year. Test accounts also use Better Auth’s secure session and MFA cookies.',
         ),
       },
       {

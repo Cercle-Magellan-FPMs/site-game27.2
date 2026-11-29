@@ -1,0 +1,43 @@
+# Sauvegardes et restauration
+
+## État réel
+
+Aucune destination indépendante n’est configurée. À la demande du porteur du projet, cette phase prépare la capacité sans activer de planification ni prétendre que des sauvegardes hors site sont opérationnelles. Le volume PostgreSQL persiste après redéploiement ; il n’est pas une sauvegarde.
+
+Les commandes utilisent `pg_dump`/`pg_restore` PostgreSQL 18 et `age` depuis un poste d’administration autorisé. Les secrets de connexion sont passés par l’environnement des processus, jamais comme arguments de commande. La clé age privée reste dans un fichier 600, hors dépôt et hors sauvegarde.
+
+## Créer une sauvegarde chiffrée
+
+Configurer en privé `BACKUP_DATABASE_URL`, `AGE_RECIPIENT` (clé publique) et, si nécessaire, `PG_BIN_DIR`. Accéder à la DB via le réseau interne ou un tunnel SSH temporaire administrateur ; ne pas publier de port PostgreSQL.
+
+```sh
+npm run backup -- create /private/path/game-backup.age
+```
+
+Le fichier est créé en 600 sans écraser un fichier existant. Aucun repli non chiffré n’est permis. Vérifier le succès avant de transférer l’archive vers le futur stockage indépendant. Conserver les droits et inventaires de clés séparément. Prévoir ultérieurement un compte de sauvegarde dédié, une destination S3 compatible, la rétention, la planification et les alertes d’échec.
+
+## Restaurer sans toucher à la base active
+
+Créer au préalable une base vide portant un nom `game_restore_*`. Configurer `RESTORE_DATABASE_URL` et `AGE_IDENTITY_FILE` dans l’environnement privé.
+
+```sh
+npm run backup -- restore /private/path/game-backup.age
+```
+
+Le script refuse les autres noms et une base contenant déjà des tables publiques. Il n’exécute aucun `--clean`, ne supprime pas de volume et restaure sans reprendre les propriétaires/ACL de l’environnement source. Vérifier les données, les droits DB, `/ready`, les sessions et les permissions avant toute promotion manuelle.
+
+## Répétition de test
+
+Avec une base isolée réelle `game_test`, PostgreSQL 18 et age :
+
+```sh
+npm run test:backup
+```
+
+La suite sauvegarde et chiffre les données fictives, crée une nouvelle base `game_restore_*`, restaure, compare six tables (comptes, éditions, tournois, rôles, attributions, audit), puis supprime uniquement cette base temporaire créée par le test. Aucun volume ni donnée existante n’est supprimé.
+
+## Migrations et rollback
+
+`npm run db:migrate` est une commande opérateur séparée ; elle n’est jamais appelée au démarrage web. Utiliser le compte de migration avec une seule connexion. Les migrations Drizzle sont versionnées et journalisées ; `npm run db:seed` est idempotent et ne crée pas de compte.
+
+La phase 2 ajoute des tables ; l’application phase 1 peut être redéployée sans les supprimer. En cas de rollback, revenir à l’image/commit précédent en conservant la DB et ses volumes. Ne pas annuler une migration par suppression de données. Pour les futures modifications destructives, prévoir une stratégie d’extension puis retrait et une compatibilité testée avec les deux versions avant de migrer.

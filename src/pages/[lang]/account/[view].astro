@@ -1,0 +1,512 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { isLanguage, t } from '../../../lib/i18n';
+import { backendEnabled, backendConfig } from '../../../server/config';
+import { getDb } from '../../../server/db';
+import { eq } from 'drizzle-orm';
+import { profile as profiles, session as sessions } from '../../../server/db/schema';
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const view = Astro.params.view!;
+const titles: Record<string, string> = {
+  login: t(lang, 'Connexion', 'Sign in'),
+  signup: t(lang, 'Créer un compte', 'Create account'),
+  verify: t(lang, 'Vérifier votre email', 'Verify your email'),
+  forgot: t(lang, 'Mot de passe oublié', 'Forgot password'),
+  reset: t(lang, 'Réinitialiser le mot de passe', 'Reset password'),
+  challenge: t(lang, 'Vérification MFA', 'MFA verification'),
+  profile: t(lang, 'Mon profil', 'My profile'),
+  security: t(lang, 'Sécurité & MFA', 'Security & MFA'),
+  sessions: t(lang, 'Mes sessions', 'My sessions'),
+};
+if (!titles[view]) return Astro.redirect(`/${lang}/404/`);
+const p = Astro.locals.principal;
+const enabled = backendEnabled();
+const staging = enabled && backendConfig().environment === 'staging';
+const profile = p
+  ? (await getDb().select().from(profiles).where(eq(profiles.userId, p.user.id)))[0]
+  : undefined;
+const activeSessions =
+  p && view === 'sessions'
+    ? await getDb()
+        .select({
+          id: sessions.id,
+          createdAt: sessions.createdAt,
+          expiresAt: sessions.expiresAt,
+          userAgent: sessions.userAgent,
+        })
+        .from(sessions)
+        .where(eq(sessions.userId, p.user.id))
+    : [];
+const labels = {
+  email: t(lang, 'Adresse email', 'Email address'),
+  password: t(lang, 'Mot de passe', 'Password'),
+  confirm: t(lang, 'Confirmer le mot de passe', 'Confirm password'),
+  first: t(lang, 'Prénom', 'First name'),
+  last: t(lang, 'Nom', 'Last name'),
+  save: t(lang, 'Enregistrer', 'Save'),
+  continue: t(lang, 'Continuer', 'Continue'),
+};
+const endpoint: Record<string, string> = {
+  login: 'sign-in/email',
+  signup: 'sign-up/email',
+  verify: 'send-verification-email',
+  forgot: 'request-password-reset',
+  reset: 'reset-password',
+  challenge: 'two-factor/verify-totp',
+};
+---
+
+<Layout lang={lang} title={titles[view]}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / {t(lang, 'COMPTE', 'ACCOUNT')}</p>
+    <h1>{titles[view]}</h1>
+    {staging && (
+      <p class="notice">
+        {t(
+          lang,
+          'Environnement de test : comptes fictifs sur invitation uniquement. Ne saisissez aucune donnée personnelle réelle.',
+          'Test environment: fictional accounts by invitation only. Do not enter real personal information.',
+        )}
+      </p>
+    )}
+    {!enabled && (
+      <p class="notice">
+        {t(
+          lang,
+          'Le service de comptes est momentanément indisponible.',
+          'Account services are currently unavailable.',
+        )}
+      </p>
+    )}
+  </header>
+  <section class="page-content">
+    <div class="prose">
+      {view === 'verify' && (
+        <form
+          method="post"
+          class="account-form"
+          data-kind="confirm-email"
+          data-endpoint="/api/auth/confirm-email"
+          data-success={`/${lang}/account/login/`}
+          hidden
+        >
+          <button class="button">
+            {t(lang, 'Vérifier cette adresse email', 'Verify this email address')}
+          </button>
+          <p role="status" data-feedback></p>
+        </form>
+      )}
+      {endpoint[view] && (
+        <form
+          method="post"
+          class="account-form"
+          data-endpoint={`/api/auth/${endpoint[view]}`}
+          data-kind={view}
+          data-success={
+            ['login', 'challenge'].includes(view)
+              ? `/${lang}/account/`
+              : view === 'signup'
+                ? `/${lang}/account/verify/`
+                : view === 'reset'
+                  ? `/${lang}/account/login/`
+                  : undefined
+          }
+        >
+          {view === 'signup' && (
+            <>
+              <label>
+                {labels.first}
+                <input name="firstName" required maxlength="80" autocomplete="given-name" />
+              </label>
+              <label>
+                {labels.last}
+                <input name="lastName" required maxlength="80" autocomplete="family-name" />
+              </label>
+              <label>
+                {t(lang, 'Langue préférée', 'Preferred language')}
+                <select name="language">
+                  <option value="fr" selected={lang === 'fr'}>
+                    Français
+                  </option>
+                  <option value="en" selected={lang === 'en'}>
+                    English
+                  </option>
+                </select>
+              </label>
+              <label>
+                {t(lang, 'Code d’invitation de test', 'Test invitation code')}
+                <input name="invitationCode" autocomplete="off" />
+              </label>
+            </>
+          )}
+          {['login', 'signup', 'forgot', 'verify'].includes(view) && (
+            <label>
+              {labels.email}
+              <input type="email" name="email" required maxlength="254" autocomplete="email" />
+            </label>
+          )}
+          {['login', 'signup'].includes(view) && (
+            <label>
+              {labels.password}
+              <input
+                type="password"
+                name="password"
+                required
+                minlength={view === 'signup' ? 12 : undefined}
+                maxlength="128"
+                autocomplete={view === 'signup' ? 'new-password' : 'current-password'}
+              />
+            </label>
+          )}
+          {['signup', 'reset'].includes(view) && (
+            <label>
+              {labels.confirm}
+              <input
+                type="password"
+                name="confirmPassword"
+                required
+                minlength="12"
+                maxlength="128"
+                autocomplete="new-password"
+              />
+            </label>
+          )}
+          {view === 'reset' && (
+            <label>
+              {t(lang, 'Nouveau mot de passe', 'New password')}
+              <input
+                type="password"
+                name="newPassword"
+                required
+                minlength="12"
+                maxlength="128"
+                autocomplete="new-password"
+              />
+            </label>
+          )}
+          {view === 'challenge' && (
+            <>
+              <label>
+                {t(
+                  lang,
+                  'Code de l’application ou code de récupération',
+                  'Authenticator code or recovery code',
+                )}
+                <input name="code" required autocomplete="one-time-code" />
+              </label>
+              <label class="check-label">
+                <input type="checkbox" name="recovery" />
+                {t(lang, 'Utiliser un code de récupération', 'Use a recovery code')}
+              </label>
+            </>
+          )}
+          {view === 'verify' && (
+            <p>
+              {t(
+                lang,
+                'Consultez votre email et utilisez le lien de vérification. Vous pouvez demander un nouveau lien ci-dessous.',
+                'Check your email and use the verification link. You can request a new link below.',
+              )}
+            </p>
+          )}
+          <button class="button" disabled={!enabled}>
+            {labels.continue}
+          </button>
+          <p role="status" data-feedback></p>
+        </form>
+      )}
+      {view === 'login' && (
+        <div class="button-row">
+          <a class="text-link" href={`/${lang}/account/signup/`}>
+            {titles.signup}
+          </a>
+          <a class="text-link" href={`/${lang}/account/forgot/`}>
+            {titles.forgot}
+          </a>
+        </div>
+      )}
+      {view === 'profile' && p && (
+        <form method="post" class="account-form" data-endpoint="/api/account/profile">
+          <label>
+            {labels.first}
+            <input
+              name="firstName"
+              required
+              maxlength="80"
+              value={p.user.firstName}
+              autocomplete="given-name"
+            />
+          </label>
+          <label>
+            {labels.last}
+            <input
+              name="lastName"
+              required
+              maxlength="80"
+              value={p.user.lastName}
+              autocomplete="family-name"
+            />
+          </label>
+          <label>
+            {t(lang, 'Pseudo principal', 'Main nickname')}
+            <input
+              name="nickname"
+              maxlength="80"
+              value={profile?.nickname || ''}
+              autocomplete="nickname"
+            />
+          </label>
+          <label>
+            {t(lang, 'Pseudo Discord', 'Discord nickname')}
+            <input name="discord" maxlength="80" value={profile?.discord || ''} />
+          </label>
+          <label>
+            {t(lang, 'Pays du téléphone', 'Phone country')}
+            <select name="phoneCountry">
+              {getCountries().map((c) => (
+                <option value={c} selected={c === (profile?.phoneCountry || 'BE')}>
+                  {new Intl.DisplayNames([lang], { type: 'region' }).of(c)} (+
+                  {getCountryCallingCode(c)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t(lang, 'Téléphone (facultatif)', 'Phone (optional)')}
+            <input type="tel" name="phone" value={profile?.phone || ''} autocomplete="tel" />
+          </label>
+          <label>
+            {t(lang, 'Langue préférée', 'Preferred language')}
+            <select name="language">
+              <option value="fr" selected={p.user.language === 'fr'}>
+                Français
+              </option>
+              <option value="en" selected={p.user.language === 'en'}>
+                English
+              </option>
+            </select>
+          </label>
+          <button class="button">{labels.save}</button>
+          <p role="status" data-feedback></p>
+        </form>
+      )}
+      {view === 'security' && p && (
+        <>
+          <p class="notice">
+            {t(
+              lang,
+              'La MFA est obligatoire pour toute permission administrative. Une session doit avoir effectivement validé un second facteur.',
+              'MFA is mandatory for administrative permissions. A session must have actually verified a second factor.',
+            )}
+          </p>
+          <h2>{t(lang, 'Confirmer votre identité', 'Confirm your identity')}</h2>
+          <form method="post" class="account-form" data-endpoint="/api/account/step-up">
+            <label>
+              {labels.password}
+              <input type="password" name="password" required autocomplete="current-password" />
+            </label>
+            <button class="button outline">
+              {t(lang, 'Réauthentifier pour 10 minutes', 'Reauthenticate for 10 minutes')}
+            </button>
+            <p role="status" data-feedback></p>
+          </form>
+          <h2>{t(lang, 'Authentification multifacteur', 'Multifactor authentication')}</h2>
+          <p>
+            {p.user.twoFactorEnabled
+              ? t(lang, 'MFA activée.', 'MFA enabled.')
+              : t(lang, 'MFA non activée.', 'MFA not enabled.')}
+          </p>
+          {!p.user.twoFactorEnabled && (
+            <form
+              method="post"
+              class="account-form"
+              data-endpoint="/api/auth/two-factor/enable"
+              data-kind="enable-mfa"
+            >
+              <label>
+                {labels.password}
+                <input type="password" name="password" required autocomplete="current-password" />
+              </label>
+              <button class="button">{t(lang, 'Configurer TOTP', 'Set up TOTP')}</button>
+              <div data-enrollment></div>
+              <p role="status" data-feedback></p>
+            </form>
+          )}
+          <form
+            method="post"
+            class="account-form"
+            data-endpoint="/api/auth/two-factor/verify-totp"
+            data-success={`/${lang}/account/security/`}
+          >
+            <label>
+              {t(
+                lang,
+                'Code TOTP : activer ou vérifier cette session',
+                'TOTP code: activate or verify this session',
+              )}
+              <input
+                name="code"
+                required
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                autocomplete="one-time-code"
+              />
+            </label>
+            <button class="button outline">
+              {t(lang, 'Vérifier le second facteur', 'Verify second factor')}
+            </button>
+            <p role="status" data-feedback></p>
+          </form>
+          {p.user.twoFactorEnabled && (
+            <>
+              <form
+                method="post"
+                class="account-form"
+                data-endpoint="/api/auth/two-factor/generate-backup-codes"
+                data-kind="backup-codes"
+              >
+                <label>
+                  {labels.password}
+                  <input type="password" name="password" required autocomplete="current-password" />
+                </label>
+                <button class="button outline">
+                  {t(lang, 'Renouveler les codes de récupération', 'Regenerate recovery codes')}
+                </button>
+                <div data-enrollment></div>
+                <p role="status" data-feedback></p>
+              </form>
+              <form
+                method="post"
+                class="account-form"
+                data-endpoint="/api/auth/two-factor/disable"
+                data-success={`/${lang}/account/security/`}
+              >
+                <label>
+                  {labels.password}
+                  <input type="password" name="password" required autocomplete="current-password" />
+                </label>
+                <button class="button outline">
+                  {t(
+                    lang,
+                    'Désactiver la MFA (compte standard uniquement)',
+                    'Disable MFA (standard accounts only)',
+                  )}
+                </button>
+                <p role="status" data-feedback></p>
+              </form>
+            </>
+          )}
+          <h2>{t(lang, 'Modifier le mot de passe', 'Change password')}</h2>
+          <form method="post" class="account-form" data-endpoint="/api/auth/change-password">
+            <label>
+              {t(lang, 'Mot de passe actuel', 'Current password')}
+              <input
+                type="password"
+                name="currentPassword"
+                required
+                autocomplete="current-password"
+              />
+            </label>
+            <label>
+              {t(lang, 'Nouveau mot de passe', 'New password')}
+              <input
+                type="password"
+                name="newPassword"
+                minlength="12"
+                maxlength="128"
+                required
+                autocomplete="new-password"
+              />
+            </label>
+            <label>
+              {labels.confirm}
+              <input type="password" name="confirmPassword" required autocomplete="new-password" />
+            </label>
+            <button class="button outline">{labels.save}</button>
+            <p role="status" data-feedback></p>
+          </form>
+          <h2>{t(lang, 'Modifier l’adresse email', 'Change email address')}</h2>
+          <form method="post" class="account-form" data-endpoint="/api/auth/change-email">
+            <label>
+              {labels.email}
+              <input type="email" name="newEmail" required autocomplete="email" />
+            </label>
+            <button class="button outline">
+              {t(lang, 'Demander les vérifications', 'Request verification')}
+            </button>
+            <p role="status" data-feedback></p>
+          </form>
+          <h2>{t(lang, 'Demander la suppression du compte', 'Request account deletion')}</h2>
+          <p>
+            {t(
+              lang,
+              'Le compte sera désactivé immédiatement. La suppression sera traitée selon la politique de conservation validée ; cette demande n’annonce pas une suppression déjà effectuée.',
+              'Your account will be disabled immediately. Deletion will be processed under the approved retention policy; this request does not claim deletion has already occurred.',
+            )}
+          </p>
+          <form
+            method="post"
+            class="account-form"
+            data-endpoint="/api/account/request-deletion"
+            data-success={`/${lang}/account/login/`}
+          >
+            <label class="check-label">
+              <input type="checkbox" name="confirm" required />
+              {t(lang, 'Je confirme cette demande', 'I confirm this request')}
+            </label>
+            <button class="button outline">
+              {t(lang, 'Envoyer la demande', 'Submit request')}
+            </button>
+            <p role="status" data-feedback></p>
+          </form>
+        </>
+      )}
+      {view === 'sessions' && (
+        <>
+          <p>
+            {t(
+              lang,
+              'Les jetons de session ne sont jamais affichés. Confirmez votre mot de passe dans les paramètres de sécurité avant une révocation.',
+              'Session tokens are never displayed. Confirm your password in security settings before revoking a session.',
+            )}
+          </p>
+          {activeSessions.map((s) => (
+            <article class="info-card">
+              <h2>
+                {s.id === p?.session.id
+                  ? t(lang, 'Cette session', 'Current session')
+                  : t(lang, 'Session', 'Session')}
+              </h2>
+              <p>
+                {new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                  s.createdAt,
+                )}
+              </p>
+              <p>{s.userAgent || t(lang, 'Navigateur non renseigné', 'Browser unavailable')}</p>
+              <form
+                method="post"
+                class="account-form"
+                data-endpoint="/api/account/revoke-session"
+                data-success={`/${lang}/account/sessions/`}
+              >
+                <input type="hidden" name="sessionId" value={s.id} />
+                <button class="button outline">{t(lang, 'Révoquer', 'Revoke')}</button>
+                <p role="status" data-feedback></p>
+              </form>
+            </article>
+          ))}
+        </>
+      )}
+      {p && (
+        <p>
+          <a class="text-link" href={`/${lang}/account/`}>
+            {t(lang, 'Retour à mon compte', 'Back to my account')}
+          </a>
+        </p>
+      )}
+    </div>
+  </section>
+  <script src="../../../scripts/account.ts"></script>
+</Layout>

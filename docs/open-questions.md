@@ -37,3 +37,11 @@ Descriptions FR/EN, formats, effectifs et remplaçants, quota facultatif, liste 
 ## Choix déjà arrêtés
 
 Fin à 17 h le 7 mars 2027 selon la demande utilisateur ; français par défaut ; CTA « bientôt disponibles », sans anciens formulaires ; preuve explicite pour publier une photo ; aucun fournisseur de paiement activé ; aucun déploiement automatique.
+
+## Mise à jour phase 2
+
+Choix techniques désormais appliqués : PostgreSQL 18, Drizzle, Better Auth autonome, TOTP, comptes runtime/migration distincts et Mailpit privé. UUID stables mappés aux contenus historiques. Aucune vraie identité administrateur n’est créée automatiquement.
+
+Décision du porteur : pas encore de destination indépendante de sauvegarde ; préparer les commandes et la restauration, reporter la planification. Restent à choisir le stockage, la rétention, RPO/RTO, le propriétaire des clés de chiffrement et la supervision.
+
+Avant toute donnée réelle : politique de confidentialité complète, durées par catégorie, procédure de suppression/export, responsable du traitement, règles concernant les mineurs et validation de l’identité du premier administrateur. Le staging reste limité aux comptes fictifs sur invitation, même si les drapeaux publics sont activés par erreur.

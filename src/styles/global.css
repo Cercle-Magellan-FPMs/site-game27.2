@@ -867,3 +867,87 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+.account-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 620px;
+  margin: 1.5rem 0 2.5rem;
+}
+.account-form label,
+.admin-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 1rem;
+}
+.account-form input,
+.account-form select,
+.admin-form input,
+.admin-form select {
+  min-width: 0;
+  width: 100%;
+  padding: 0.8rem;
+  background: var(--surface);
+  color: var(--paper);
+  border: 1px solid #64748b;
+  border-radius: 2px;
+  font: inherit;
+}
+.account-form input:focus-visible,
+.account-form select:focus-visible,
+.admin-form input:focus-visible,
+.admin-form select:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.account-form button {
+  justify-self: start;
+}
+.account-form .check-label {
+  display: flex;
+  align-items: center;
+}
+.account-form input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.secret-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+.account-link {
+  font-size: 0.875rem;
+  color: var(--primary);
+}
+.admin-form {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+  max-width: 700px;
+}
+.table-wrap {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+td button {
+  font: inherit;
+}
+input[type='hidden'] {
+  display: none;
+}
+
+[hidden] {
+  display: none !important;
+}

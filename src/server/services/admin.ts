@@ -1,0 +1,218 @@
+import { and, eq, or, ilike, inArray, desc, sql, type SQL } from 'drizzle-orm';
+import { sendMail } from '../notifications/mail';
+import { mailReady } from '../notifications/readiness';
+import { getDb } from '../db';
+import * as s from '../db/schema';
+import { authorize, effectivePermissions } from './permissions';
+import { AccessError, requireRecent, type Principal } from '../auth/context';
+import { baseRoles } from '../db/resource-ids';
+export async function adminState(
+  actor: Principal,
+  editionId?: string,
+  search = '',
+  roleId?: string,
+  status?: string,
+) {
+  await authorize(actor, 'admin.read', { editionId });
+  const db = getDb();
+  const rights = await effectivePermissions(actor.user.id);
+  const global = rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
+  const scopes = rights
+    .filter((r) => r.editionId && r.scope === 'edition')
+    .map((r) => r.editionId!);
+  const editions = await db
+    .select()
+    .from(s.edition)
+    .where(global ? undefined : inArray(s.edition.id, scopes));
+  const tournaments = await db
+    .select()
+    .from(s.tournament)
+    .where(
+      global
+        ? editionId
+          ? eq(s.tournament.editionId, editionId)
+          : undefined
+        : inArray(s.tournament.editionId, scopes),
+    );
+  const roles = await db
+    .select()
+    .from(s.roleDefinition)
+    .where(
+      global
+        ? undefined
+        : inArray(
+            s.roleDefinition.tournamentId,
+            tournaments.map((t) => t.id),
+          ),
+    );
+  let users: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    nickname: string | null;
+    email?: string;
+    emailVerified?: boolean;
+    disabledAt?: Date | null;
+  }[] = [];
+  if (global || search.trim().length >= 3) {
+    const safe = search.replace(/[\\%_]/g, '\\$&');
+    const filter: SQL[] = [];
+    if (search)
+      filter.push(
+        or(
+          ilike(s.user.firstName, '%' + safe + '%'),
+          ilike(s.user.lastName, '%' + safe + '%'),
+          ilike(s.user.email, '%' + safe + '%'),
+          ilike(s.profile.nickname, '%' + safe + '%'),
+        )!,
+      );
+    if (status === 'disabled') filter.push(sql`${s.user.disabledAt} is not null`);
+    if (status === 'active') filter.push(sql`${s.user.disabledAt} is null`);
+    if (status === 'verified') filter.push(eq(s.user.emailVerified, true));
+    if (roleId) {
+      const ids = await db
+        .select({ id: s.roleAssignment.userId })
+        .from(s.roleAssignment)
+        .where(
+          and(
+            eq(s.roleAssignment.roleId, roleId),
+            global ? undefined : inArray(s.roleAssignment.editionId, scopes),
+          ),
+        );
+      filter.push(
+        inArray(
+          s.user.id,
+          ids.map((r) => r.id),
+        ),
+      );
+    }
+    const rows = await db
+      .select({
+        id: s.user.id,
+        firstName: s.user.firstName,
+        lastName: s.user.lastName,
+        nickname: s.profile.nickname,
+        email: s.user.email,
+        emailVerified: s.user.emailVerified,
+        disabledAt: s.user.disabledAt,
+      })
+      .from(s.user)
+      .leftJoin(s.profile, eq(s.profile.userId, s.user.id))
+      .where(and(...filter))
+      .limit(50);
+    users = global
+      ? rows
+      : rows.map(({ id, firstName, lastName, nickname }) => ({
+          id,
+          firstName,
+          lastName,
+          nickname,
+        }));
+  }
+  const assignments = await db
+    .select({
+      id: s.roleAssignment.id,
+      userId: s.roleAssignment.userId,
+      roleId: s.roleAssignment.roleId,
+      scope: s.roleAssignment.scope,
+      editionId: s.roleAssignment.editionId,
+      tournamentId: s.roleAssignment.tournamentId,
+    })
+    .from(s.roleAssignment)
+    .where(global ? undefined : inArray(s.roleAssignment.editionId, scopes));
+  const audit = await db
+    .select()
+    .from(s.auditEvent)
+    .where(global ? undefined : inArray(s.auditEvent.editionId, scopes))
+    .orderBy(desc(s.auditEvent.createdAt))
+    .limit(50);
+  let stats: Record<string, number> | null = null;
+  if (global) {
+    const [counts] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        verified: sql<number>`count(*) filter(where ${s.user.emailVerified})::int`,
+        active: sql<number>`count(*) filter(where ${s.user.disabledAt} is null)::int`,
+      })
+      .from(s.user);
+    const admins = new Set(
+      (
+        await db
+          .select({ id: s.roleAssignment.userId })
+          .from(s.roleAssignment)
+          .innerJoin(s.roleDefinition, eq(s.roleAssignment.roleId, s.roleDefinition.id))
+          .where(eq(s.roleDefinition.administrative, true))
+      ).map((r) => r.id),
+    );
+    stats = { ...counts, administrative: admins.size };
+  }
+  return {
+    global,
+    editions,
+    tournaments,
+    roles,
+    users,
+    assignments,
+    audit,
+    stats,
+    services: { database: true, smtp: await mailReady() },
+  };
+}
+export async function manageUser(
+  actor: Principal,
+  targetId: string,
+  action: 'disable' | 'enable' | 'revoke-sessions' | 'reset-mfa',
+) {
+  await authorize(actor, 'users.manage');
+  requireRecent(actor);
+  if (targetId === actor.user.id) throw new AccessError('SELF_ADMIN_ACTION');
+  const db = getDb();
+  let notice: { email: string; language: 'fr' | 'en' } | undefined;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(270027)`);
+    const [target] = await tx.select().from(s.user).where(eq(s.user.id, targetId));
+    if (!target) throw new AccessError('NOT_FOUND', 404);
+    notice = { email: target.email, language: target.language === 'en' ? 'en' : 'fr' };
+    const root = await tx
+      .select()
+      .from(s.roleAssignment)
+      .where(
+        and(
+          eq(s.roleAssignment.userId, targetId),
+          eq(s.roleAssignment.roleId, baseRoles.superadmin),
+        ),
+      );
+    if (root.length && action === 'disable') {
+      const roots = await tx
+        .select()
+        .from(s.roleAssignment)
+        .innerJoin(s.user, eq(s.roleAssignment.userId, s.user.id))
+        .where(
+          and(eq(s.roleAssignment.roleId, baseRoles.superadmin), sql`${s.user.disabledAt} is null`),
+        );
+      if (roots.length <= 1) throw new AccessError('LAST_SUPERADMIN');
+    }
+    if (action === 'disable' || action === 'enable')
+      await tx
+        .update(s.user)
+        .set({ disabledAt: action === 'disable' ? new Date() : null, updatedAt: new Date() })
+        .where(eq(s.user.id, targetId));
+    if (action === 'reset-mfa') {
+      await tx.delete(s.twoFactor).where(eq(s.twoFactor.userId, targetId));
+      await tx.update(s.user).set({ twoFactorEnabled: false }).where(eq(s.user.id, targetId));
+    }
+    if (action !== 'enable') await tx.delete(s.session).where(eq(s.session.userId, targetId));
+    await tx.insert(s.auditEvent).values({
+      actorId: actor.user.id,
+      targetUserId: targetId,
+      action: 'user.' + action,
+      resourceId: targetId,
+    });
+  });
+  if (notice)
+    try {
+      await sendMail(notice.email, notice.language, 'security');
+    } catch {
+      console.warn('Security notification delivery unavailable');
+    }
+}

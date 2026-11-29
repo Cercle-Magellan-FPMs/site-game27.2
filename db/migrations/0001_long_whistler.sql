@@ -1,0 +1,5 @@
+
+ALTER TABLE "role_definition" ADD CONSTRAINT "role_id_scope" UNIQUE("id","scope");--> statement-breakpoint
+ALTER TABLE "role_definition" ADD CONSTRAINT "role_id_tournament" UNIQUE("id","tournament_id");--> statement-breakpointALTER TABLE "role_assignment" ADD CONSTRAINT "role_assignment_role_id_scope_role_definition_id_scope_fk" FOREIGN KEY ("role_id","scope") REFERENCES "public"."role_definition"("id","scope") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_assignment" ADD CONSTRAINT "role_assignment_role_id_tournament_id_role_definition_id_tournament_id_fk" FOREIGN KEY ("role_id","tournament_id") REFERENCES "public"."role_definition"("id","tournament_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_definition" ADD CONSTRAINT "role_scope_shape" CHECK (("role_definition"."scope"='tournament' and "role_definition"."tournament_id" is not null) or ("role_definition"."scope" in ('platform','edition') and "role_definition"."tournament_id" is null));

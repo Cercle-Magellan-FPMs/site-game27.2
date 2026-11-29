@@ -4,7 +4,7 @@
 
 Site public FR/EN, fondation multi-éditions, design system, fiches tournois, états vides honnêtes pour les archives et photos non vérifiées, quatre maquettes, Docker, CI et documentation. Pas de collecte de coordonnées, compte, inscription ou paiement. Les contenus restent des fichiers structurés.
 
-## Phase 2 — Identité et sécurité
+## Phase 2 — Identité et sécurité (staging fermé)
 
 PostgreSQL, Drizzle et migrations ; Better Auth email/mot de passe indépendant de tout SSO ; SMTP traduit, vérification email, récupération, changement email, révocation, profils et E.164. RBAC serveur par scope, MFA administrative et bootstrap CLI sécurisé.
 
@@ -31,3 +31,11 @@ Acceptation : montants exacts en centimes, états indépendants, écritures idem
 ## Phase 6 — Production et passation
 
 Staging, accessibilité et tests responsive, tests de charge/concurrence, revue des permissions, sauvegarde/restauration, supervision, politique de confidentialité finalisée, procédures d’incident et formation du comité. Déploiement manuel via Dokploy sans modification du réseau ou du proxy existants.
+
+## État après phase 2
+
+Comptes Better Auth, profils facultatifs, emails FR/EN capturés par Mailpit, sessions, MFA par session, permissions UUID, panel utilisateurs/permissions/audit, bootstrap et récupération CLI sont implémentés. PostgreSQL 18 et Mailpit sont dédiés à Site GAME dev. Le staging reste fermé aux données réelles.
+
+La capacité de sauvegarde chiffrée et une restauration réelle de test sont livrées. La planification et le stockage indépendant sont reportés, conformément à la décision du porteur du projet. Ne pas présenter les sauvegardes hors site comme opérationnelles.
+
+Les prochaines étapes restent la validation des textes de confidentialité/conservation et la phase 3 CMS/éditions/tournois. Équipes, inscriptions et finances demeurent hors périmètre.

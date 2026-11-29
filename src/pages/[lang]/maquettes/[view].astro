@@ -1,9 +1,12 @@
 ---
+import { backendEnabled } from '../../../server/config';
 import Layout from '../../../layouts/Layout.astro';
 import { isLanguage, t, ui } from '../../../lib/i18n';
 const lang = Astro.params.lang;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const view = Astro.params.view!;
+if (backendEnabled() && ['participant', 'administration'].includes(view))
+  return Astro.redirect(`/${lang}/${view === 'participant' ? 'account' : 'admin'}/`);
 const views = ['participant', 'equipe', 'inscription', 'administration'];
 if (!views.includes(view)) return Astro.redirect(`/${lang}/404/`);
 const names = [

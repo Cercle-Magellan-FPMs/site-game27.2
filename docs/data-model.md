@@ -1,39 +1,34 @@
-# Modèle de données cible
+# Modèle implémenté — phase 2
 
-Ce document décrit les phases backend ; aucune table ni migration n’est déployée en phase 1.
+14 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
 
-## Agrégats
+| Table             | Usage                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| app_user          | Identité Better Auth, prénom, nom, langue, email vérifié, désactivation, demande de suppression et activation MFA. |
+| profile           | Pseudos et téléphone E.164 facultatifs, pays BE par défaut ; relation 1:1 au compte.                               |
+| auth_account      | Credentials natifs Better Auth ; mots de passe dérivés uniquement par la bibliothèque.                             |
+| auth_session      | Sessions, expiration, preuve de MFA et fraîcheur de réauthentification ; cascade à la suppression du compte.       |
+| auth_verification | Vérifications natives, liens email consommables, invitations de test et secrets CLI hachés/expirables.             |
+| auth_two_factor   | Secrets et codes de secours chiffrés, enrôlement, budget d’échecs et verrouillage natifs.                          |
+| auth_rate_limit   | Compteurs atomiques partagés entre processus.                                                                      |
+| edition           | UUID stable, legacyId unique, slug, dates, lieu et statut vérifiés.                                                |
+| tournament        | UUID stable, UUID d’édition, legacyId unique, slug par édition, confirmation et quota annoncé facultatif.          |
+| role_definition   | Définition dynamique, type de périmètre, caractère administratif et tournoi éventuel.                              |
+| permission        | Actions disponibles.                                                                                               |
+| role_permission   | Liaison N:N des rôles aux actions.                                                                                 |
+| role_assignment   | Liaison utilisateur/rôle/périmètre, édition/tournoi ; unique par attribution.                                      |
+| audit_event       | Auteur, cible, action, ressource, périmètre et date ; aucune copie de profil ou secret.                            |
 
-| Domaine              | Entités et relations                                                                                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Identité             | User, Profile, tables Better Auth de comptes, sessions, vérifications et MFA. Compte réutilisable entre éditions.                                                  |
-| Éditions             | Edition (UUID, slug unique, dates, fuseau, lieu, identité, prix nullable en centimes, publication), EditionTranslation, configuration de l’édition mise en avant.  |
-| Participation        | EventRegistration unique par utilisateur/édition, avec état d’inscription et check-in indépendants du paiement.                                                    |
-| Tournois             | Tournament lié à une édition, traductions, quota nullable, fenêtres d’inscription, composition et date de verrouillage. Unicité du slug par édition.               |
-| Équipes              | Team, TeamMembership confirmé, TeamInvitation expirante à usage unique, historique ; capitaine lié à un membre confirmé.                                           |
-| Inscriptions tournoi | TournamentEntry, EntryPlayer et instantané de composition ; inscription solo ou équipe. Références d’édition cohérentes et unicité d’un joueur engagé par tournoi. |
-| Formulaires          | FormDefinitionVersion immuable après utilisation, FieldDefinition FR/EN, réponse liée à la version utilisée. Types et limites validés côté serveur.                |
-| Finances             | Payment, PaymentTransaction, Refund ; devise explicite, entiers en centimes, références externes uniques et idempotence. États indépendants de l’inscription.      |
-| Publication          | Content, ContentTranslation, ScheduleItem, Sponsor, Gallery, Media, Result, Announcement ; édition et statut brouillon/publication.                                |
-| Autorisations        | RoleDefinition, Permission, RolePermission, RoleAssignment avec scope plateforme/édition/tournoi et identifiants UUID.                                             |
-| Traçabilité          | AuditEvent et NotificationOutbox. Métadonnées minimales, accès restreint, pas de mots de passe, jetons ou copies intégrales de profils dans les logs.              |
+## Intégrité
 
-## Invariants transactionnels
+Les comptes ont un email unique et une langue FR/EN. Le téléphone est nullable et contraint au format E.164. Les dates d’édition sont ordonnées et les quotas positifs lorsqu’ils sont présents.
 
-- Une inscription utilisateur à l’événement ne crée pas automatiquement d’inscription tournoi ; un compte n’impose aucune inscription.
-- Aucun quota global d’événement. Les quotas facultatifs des tournois sont vérifiés sous verrou transactionnel, avec liste d’attente et promotion cohérentes.
-- Les joueurs doivent accepter individuellement les invitations ; une invitation en attente n’est pas une adhésion confirmée.
-- Une équipe active possède exactement un capitaine confirmé. Verrouiller l’équipe et changer le capitaine dans une seule transaction ; la dissolution est un état distinct.
-- Une entrée tournoi conserve une composition et une version de formulaire. Bloquer les doubles participations incompatibles, y compris lors d’acceptations ou d’inscriptions simultanées.
-- Une modification de quota ne supprime pas silencieusement des inscriptions ; refuser la réduction sous le nombre d’entrées acceptées et demander une résolution explicite.
-- Les règles nouvelles ne réinterprètent pas silencieusement les réponses existantes ; publier une nouvelle version et demander une mise à jour si nécessaire.
+Une attribution plateforme n’a aucune édition ni tournoi ; une attribution édition a une édition seule ; une attribution tournoi comporte les deux UUID cohérents. Les clés étrangères composées imposent la cohérence entre tournoi/édition, rôle/type de scope et rôle/tournoi. Les rôles responsables sont liés à un tournoi précis, même si un futur tournoi reprend le même slug.
 
-## Multi-éditions et cycle de vie
+Les événements d’audit conservent des identifiants minimaux après traitement d’un compte ; aucun email, IP, password, token ou secret MFA n’est enregistré dans ces événements. La durée de conservation reste à valider.
 
-Brouillon, publié, en cours, terminé, archivé. La duplication produit de nouveaux identifiants et copie seulement configuration, contenus et règlements sélectionnés. Exclure paiements, inscriptions, compositions inscrites, coordonnées historiques, invitations et attributions de permissions.
+## Seed et transition
 
-Séparer archives publiques (résultats autorisés, textes, photos autorisées) et dossiers personnels. Archiver une édition ne prolonge pas automatiquement la conservation des données personnelles. Les durées, anonymisations et exceptions financières restent à faire valider ; ne pas inventer de durée légale.
+`db:seed` initialise GAME 27 et les tournois LoL, Smash et Counter-Strike à partir des contenus existants. Counter-Strike reste non confirmé. Aucun prix ou règlement manquant n’est inventé. Les UUID sont explicitement mappés aux legacyIds dans `resource-ids.ts`.
 
-## Médias
-
-Les fichiers publiés ont un identifiant, une édition, un chemin public sans chemin source interne, des textes alternatifs FR/EN et une référence non personnelle à une autorisation explicite. Les preuves signées restent dans un espace privé distinct. Les dérivés web suppriment EXIF/GPS et ne nécessitent aucun accès au partage source.
+Aucun compte, administrateur, paiement, équipe, inscription, bracket, check-in ou formulaire dynamique n’est créé par le seed. Ces tables restent hors phase 2.

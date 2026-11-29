@@ -1,0 +1,74 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { isLanguage, t } from '../../../lib/i18n';
+import { effectivePermissions } from '../../../server/services/permissions';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const p = Astro.locals.principal!;
+const rights = await effectivePermissions(p.user.id);
+---
+
+<Layout lang={lang} title={t(lang, 'Mon compte', 'My account')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / {t(lang, 'ESPACE PERSONNEL', 'MY SPACE')}</p>
+    <h1>
+      {t(lang, 'Bonjour', 'Hello')}, {p.user.firstName}.
+    </h1>
+    <p>
+      {t(
+        lang,
+        'Votre compte est indépendant des éditions. Les inscriptions et les équipes ne sont pas encore disponibles.',
+        'Your account is independent of event editions. Event registration and teams are not available yet.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <nav class="demo-tabs">
+      <a href={`/${lang}/account/profile/`}>{t(lang, 'Mon profil', 'My profile')}</a>
+      <a href={`/${lang}/account/security/`}>{t(lang, 'Sécurité & MFA', 'Security & MFA')}</a>
+      <a href={`/${lang}/account/sessions/`}>{t(lang, 'Sessions', 'Sessions')}</a>
+      {rights.some((r) => r.administrative) && (
+        <a href={`/${lang}/admin/`}>{t(lang, 'Administration', 'Administration')}</a>
+      )}
+    </nav>
+    <div class="info-grid">
+      {[
+        [
+          t(lang, 'Équipes', 'Teams'),
+          t(
+            lang,
+            'La création d’équipes sera disponible dans une prochaine phase.',
+            'Team creation will be available in a later phase.',
+          ),
+        ],
+        [
+          t(lang, 'Inscriptions & tournois', 'Registration & tournaments'),
+          t(
+            lang,
+            'Aucune inscription à une édition ou à un tournoi n’est enregistrée par cette plateforme.',
+            'This platform is not yet recording event or tournament registrations.',
+          ),
+        ],
+        [
+          t(lang, 'Paiements', 'Payments'),
+          t(lang, 'Aucun paiement ne peut être effectué ici.', 'No payments can be made here.'),
+        ],
+      ].map(([title, text]) => (
+        <article class="info-card">
+          <h2>{title}</h2>
+          <p>{text}</p>
+        </article>
+      ))}
+    </div>
+    <form
+      method="post"
+      class="account-form"
+      data-endpoint="/api/auth/sign-out"
+      data-success={`/${lang}/account/login/`}
+    >
+      <button class="button outline">{t(lang, 'Déconnexion', 'Sign out')}</button>
+      <p role="status" data-feedback></p>
+    </form>
+  </section>
+  <script src="../../../scripts/account.ts"></script>
+</Layout>
