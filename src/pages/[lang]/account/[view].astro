@@ -24,6 +24,8 @@ if (!titles[view]) return Astro.redirect(`/${lang}/404/`);
 const p = Astro.locals.principal;
 const enabled = backendEnabled();
 const staging = enabled && backendConfig().environment === 'staging';
+const signupOpen = enabled && backendConfig().publicSignup;
+const mailCapture = enabled && backendConfig().mailCapture;
 const profile = p
   ? (await getDb().select().from(profiles).where(eq(profiles.userId, p.user.id)))[0]
   : undefined;
@@ -66,9 +68,23 @@ const endpoint: Record<string, string> = {
       <p class="notice">
         {t(
           lang,
-          'Environnement de test : création de compte réservée aux adresses autorisées. Les inscriptions à l’événement sont désactivées.',
-          'Test environment: account creation is restricted to authorised addresses. Event registration is disabled.',
+          signupOpen
+            ? 'Bêta ouverte : la création de comptes est accessible à tous. Les inscriptions à l’événement sont désactivées.'
+            : 'La création de comptes est momentanément fermée. Les inscriptions à l’événement sont désactivées.',
+          signupOpen
+            ? 'Open beta: anyone can create an account. Event registration is disabled.'
+            : 'Account creation is currently closed. Event registration is disabled.',
         )}
+      </p>
+    )}
+    {mailCapture && (
+      <p class="notice">
+        {t(
+          lang,
+          'Les emails de cette bêta ne sont pas encore envoyés. La vérification des comptes nécessite l’aide du comité.',
+          'Beta emails are not being delivered yet. Contact the committee for account verification.',
+        )}{' '}
+        <a href={`/${lang}/contact/`}>{t(lang, 'Contacter le comité', 'Contact the committee')}</a>
       </p>
     )}
     {!enabled && (
@@ -202,8 +218,12 @@ const endpoint: Record<string, string> = {
             <p>
               {t(
                 lang,
-                'Consultez votre email et utilisez le lien de vérification. Vous pouvez demander un nouveau lien ci-dessous.',
-                'Check your email and use the verification link. You can request a new link below.',
+                mailCapture
+                  ? 'Votre lien de vérification est conservé dans l’environnement de test. Contactez le comité pour vérifier votre compte.'
+                  : 'Consultez votre email et utilisez le lien de vérification. Vous pouvez demander un nouveau lien ci-dessous.',
+                mailCapture
+                  ? 'Your verification link is captured in the test environment. Contact the committee to verify your account.'
+                  : 'Check your email and use the verification link. You can request a new link below.',
               )}
             </p>
           )}

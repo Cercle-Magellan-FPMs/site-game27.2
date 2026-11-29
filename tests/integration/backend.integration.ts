@@ -329,14 +329,11 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
       403,
     );
   });
-  it('allows only explicitly authorised staging addresses without an invitation code', async () => {
+  it('opens staging signup to every email address when enabled, with standard roles and captured emails', async () => {
     process.env.APP_ENV = 'staging';
     process.env.BETTER_AUTH_URL = 'https://stage.example.invalid';
-    process.env.STAGING_SIGNUP_ALLOWLIST = ' Allowed@example.invalid ';
-    const auth = createAuth();
-    process.env.APP_ENV = 'test';
-    process.env.BETTER_AUTH_URL = origin;
-    delete process.env.STAGING_SIGNUP_ALLOWLIST;
+    process.env.PUBLIC_SIGNUP_ENABLED = 'false';
+    const closed = createAuth();
     const req = (email: string) =>
       new Request('https://stage.example.invalid/api/auth/sign-up/email', {
         method: 'POST',
@@ -350,25 +347,25 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
           language: 'fr',
         }),
       });
-    expect((await auth.handler(req('unlisted@example.invalid'))).status).toBe(403);
-    expect((await auth.handler(req('allowed@example.invalid'))).status).toBe(200);
-    const [user] = await getDb()
-      .select()
-      .from(s.user)
-      .where(eq(s.user.email, 'allowed@example.invalid'));
-    const roles = await getDb()
-      .select()
-      .from(s.roleAssignment)
-      .where(eq(s.roleAssignment.userId, user.id));
-    expect(roles.map((r) => r.roleId)).toEqual([baseRoles.user]);
-    process.env.APP_ENV = 'staging';
-    process.env.BETTER_AUTH_URL = 'https://stage.example.invalid';
-    process.env.PUBLIC_SIGNUP_ENABLED = 'true';
-    process.env.REAL_DATA_COLLECTION_ENABLED = 'true';
-    const closed = createAuth();
-    process.env.APP_ENV = 'test';
-    process.env.BETTER_AUTH_URL = origin;
-    expect((await closed.handler(req('anyone@example.invalid'))).status).toBe(403);
+    try {
+      expect((await closed.handler(req('closed@example.org'))).status).toBe(403);
+      process.env.PUBLIC_SIGNUP_ENABLED = 'true';
+      const open = createAuth();
+      for (const email of ['anyone@example.org', 'another@example.net']) {
+        expect((await open.handler(req(email))).status).toBe(200);
+        expect(mails.some((mail) => mail.to.includes(email))).toBe(true);
+        const [user] = await getDb().select().from(s.user).where(eq(s.user.email, email));
+        const roles = await getDb()
+          .select()
+          .from(s.roleAssignment)
+          .where(eq(s.roleAssignment.userId, user.id));
+        expect(roles.map((r) => r.roleId)).toEqual([baseRoles.user]);
+      }
+    } finally {
+      process.env.APP_ENV = 'test';
+      process.env.BETTER_AUTH_URL = origin;
+      process.env.PUBLIC_SIGNUP_ENABLED = 'true';
+    }
   });
   it('enforces native login rate limiting', async () => {
     process.env.APP_ENV = 'staging';

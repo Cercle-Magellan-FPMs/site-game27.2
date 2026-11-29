@@ -24,20 +24,10 @@ export function backendConfig() {
     publicSignup:
       boolean(process.env.PUBLIC_SIGNUP_ENABLED) &&
       boolean(process.env.REAL_DATA_COLLECTION_ENABLED),
-    stagingSignupAllowlist: (process.env.STAGING_SIGNUP_ALLOWLIST || '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
+    mailCapture: process.env.SMTP_DELIVERY_MODE === 'capture',
     smtpHost: process.env.SMTP_HOST,
     smtpPort: Number(process.env.SMTP_PORT || 1025),
     smtpFrom: process.env.SMTP_FROM || 'GAME <no-reply@game.example.invalid>',
   };
 }
 export const backendEnabled = () => !!process.env.DATABASE_URL;
-
-export function signupAllowed(email: string, config = backendConfig()) {
-  const normalised = email.trim().toLowerCase();
-  return config.environment === 'staging'
-    ? config.stagingSignupAllowlist.includes(normalised)
-    : config.publicSignup;
-}

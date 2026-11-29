@@ -37,6 +37,7 @@ const child = spawn(process.execPath, ['dist/server/entry.mjs'], {
     APP_ENV: 'test',
     PUBLIC_SIGNUP_ENABLED: 'true',
     REAL_DATA_COLLECTION_ENABLED: 'true',
+    SMTP_DELIVERY_MODE: 'capture',
     SMTP_HOST: '127.0.0.1',
     SMTP_PORT: '2526',
     HOST: '127.0.0.1',

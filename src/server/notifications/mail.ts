@@ -11,8 +11,6 @@ export type MailKind = keyof typeof subjects;
 export async function sendMail(to: string, language: Language, kind: MailKind, url?: string) {
   const c = backendConfig();
   if (!c.smtpHost) throw new Error('SMTP unavailable');
-  if (c.environment === 'staging' && !to.endsWith('@example.invalid'))
-    throw new Error('Staging mail is restricted to fictional test addresses');
   const transport = nodemailer.createTransport({
     host: c.smtpHost,
     port: c.smtpPort,

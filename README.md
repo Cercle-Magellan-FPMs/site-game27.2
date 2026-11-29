@@ -2,7 +2,7 @@
 
 Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN et phase 2 : comptes, profils, sessions, MFA et RBAC par UUID d’édition/tournoi. Aucun SSO externe.
 
-Le déploiement autorisé reste exclusivement **Site GAME dev**. Le staging réserve la création de comptes aux adresses explicitement autorisées dans la configuration privée, sans code d’invitation ; inscriptions au GAME, équipes et paiements ne sont pas implémentés. Les tests automatisés utilisent des données fictives ; les comptes personnels de test nécessitent une demande explicite du titulaire. La collecte générale reste désactivée avant validation de la confidentialité et de la conservation.
+Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Mailpit capture encore les emails : le comité doit aider à la vérification tant qu’un SMTP d’envoi n’est pas configuré. Inscriptions au GAME, équipes et paiements ne sont pas implémentés.
 
 ## Installation
 
@@ -52,7 +52,7 @@ La restauration chiffrée de test exige age et les clients PostgreSQL 18 (`PG_BI
 - `/health` : processus ; `/ready` : connexion DB, migration présente et SMTP joignable.
 - `/{fr|en}/account/` : compte, profil et sécurité.
 - `/{fr|en}/admin/` : utilisateurs, rôles et audit ; MFA effective requise.
-- Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=false`, `REAL_DATA_COLLECTION_ENABLED=false`.
+- Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true` pour la bêta ouverte. Les valeurs par défaut de `.env.example` ferment les créations de comptes. `SMTP_DELIVERY_MODE=capture` signale l’absence d’envoi réel.
 - Première attribution superadmin : uniquement via CLI, compte vérifié, secret éphémère à usage unique et MFA obligatoire.
 
 Lire [authentification](docs/authentication.md), [sécurité](docs/security.md), [sauvegardes/restauration](docs/backup-restore.md), [déploiement](docs/deployment.md), [architecture](docs/architecture.md), [permissions](docs/permissions.md) et [questions ouvertes](docs/open-questions.md).

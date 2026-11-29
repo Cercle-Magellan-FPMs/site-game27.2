@@ -25,8 +25,8 @@ export const messages: Record<string, string> = {
     'Confirm your password in security settings.',
   ),
   SIGNUP_RESTRICTED: text(
-    'Création de compte réservée aux adresses autorisées.',
-    'Account creation is restricted to authorised addresses.',
+    'La création de comptes est momentanément fermée.',
+    'Account creation is currently closed.',
   ),
   FORBIDDEN: text('Vous ne disposez pas de cette permission.', 'You do not have this permission.'),
   RATE_LIMITED: text(
@@ -44,10 +44,6 @@ export const messages: Record<string, string> = {
   SELF_ADMIN_ACTION: text(
     'Cette opération sur votre propre compte est interdite.',
     'This operation on your own account is not allowed.',
-  ),
-  STAGING_TEST_ONLY: text(
-    'Cette adresse n’est pas autorisée sur cet environnement de test.',
-    'This address is not authorised in this test environment.',
   ),
 };
 export const genericError = () =>

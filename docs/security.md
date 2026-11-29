@@ -2,7 +2,7 @@
 
 ## Frontières
 
-Les pages publiques restent ouvertes, mais ne collectent aucune inscription événement/tournoi. Les comptes staging sont réservés aux adresses explicitement autorisées dans `STAGING_SIGNUP_ALLOWLIST`, sans code d’invitation. Une liste vide interdit la création de comptes, même si les drapeaux publics sont activés. `noindex` et `Cache-Control: no-store` complètent les contrôles d’accès des espaces privés ; ils ne les remplacent pas. Un compte personnel de test exige une demande explicite du titulaire ; la collecte générale de participants reste désactivée avant validation des textes légaux, durées de conservation et modalités.
+Les pages publiques et la création de comptes de la bêta sont ouvertes. Aucun code d’invitation ni restriction par adresse n’est appliqué. Les deux drapeaux `PUBLIC_SIGNUP_ENABLED` et `REAL_DATA_COLLECTION_ENABLED` doivent être activés pour permettre les créations ; `.env.example` conserve des valeurs fermées par défaut. Le rôle initial reste `user` et la vérification email obligatoire. Mailpit capture les messages sans livraison externe, ce qui est indiqué dans les interfaces. Aucune inscription événement/tournoi n’est proposée. `noindex` et `Cache-Control: no-store` complètent les contrôles des espaces privés ; ils ne les remplacent pas.
 
 Le code ne fait confiance ni au slug, ni au rôle, ni à l’UUID d’une requête sans résoudre la ressource et vérifier ses autorisations. Les fonctions de services et les routes API effectuent les contrôles. Les coordonnées de compte ne sont jamais exposées par le site public.
 

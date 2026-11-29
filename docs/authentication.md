@@ -20,15 +20,15 @@ La MFA TOTP est facultative pour un compte standard et obligatoire pour tout acc
 
 Les opérations sensibles exigent une réauthentification récente (10 minutes) ; le mot de passe est vérifié par l’API serveur native Better Auth. Les administrateurs ne peuvent pas désactiver la MFA tant qu’ils ont des droits administratifs. Une réinitialisation administrative révoque toutes les sessions, supprime l’enrôlement et bloque l’accès administratif jusqu’à un nouvel enrôlement vérifié.
 
-## Staging fermé
+## Bêta ouverte
 
-`APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=false`, `REAL_DATA_COLLECTION_ENABLED=false`. Aucun code d’invitation n’est demandé. La variable privée `STAGING_SIGNUP_ALLOWLIST` contient les seules adresses autorisées, séparées par des virgules ; elle est vide par défaut (inscription fermée). Le serveur normalise espaces et casse et vérifie cette liste à chaque création et changement d’email en staging. Même avec les deux drapeaux publics à true, une adresse absente de cette liste est refusée. Cette exception staging ne permet pas de contourner les drapeaux d’ouverture en production.
+Sur GAME dev : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true`. Toute adresse peut créer un compte, sans code ni liste d’adresses autorisées. Les mêmes drapeaux contrôlent l’ouverture dans tous les environnements ; les valeurs par défaut restent fermées. Le rôle initial reste exclusivement `user`. Les inscriptions événement/tournoi ne sont pas implémentées.
 
-Ajouter une adresse dans les paramètres privés Dokploy, puis redéployer GAME dev. Ne jamais commiter la liste réelle. Le titulaire d’un compte personnel de test doit en faire explicitement la demande ; les tests automatisés utilisent toujours des données fictives. Les inscriptions événement/tournoi et la collecte générale restent désactivées. La commande historique `invite-test` et le champ d’invitation ont été retirés.
+Mailpit reste privé et capture les emails de tous les destinataires sans les expédier. `SMTP_DELIVERY_MODE=capture` informe explicitement l’utilisateur de cette limite. Les comptes doivent toujours être vérifiés via leur lien natif ; le comité peut retrouver ce lien dans Mailpit privé. Ne jamais désactiver la vérification email pour contourner l’absence de SMTP. Les tests automatisés conservent des destinataires fictifs des domaines réservés.
 
 ## Premier superadministrateur
 
-Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. En staging, utiliser une adresse de test autorisée dans la configuration privée et vérifier le compte via Mailpit privé. Aucun email réel n’est expédié par Mailpit.
+Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. Le bootstrap exige un compte existant actif et vérifié. Avec Mailpit, retrouver le lien de vérification dans son interface privée ; aucun email réel n’est expédié.
 
 ```sh
 npm run admin -- prepare-bootstrap --output /private/path/bootstrap.token

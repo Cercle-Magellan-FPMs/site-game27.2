@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { getDb } from '../db';
 import * as s from '../db/schema';
 import { baseRoles } from '../db/resource-ids';
-import { backendConfig, signupAllowed } from '../config';
+import { backendConfig } from '../config';
 import { sendMail } from '../notifications/mail';
 const names = z.string().trim().min(1).max(80);
 const language = (user: unknown) =>
@@ -184,8 +184,7 @@ export function createAuth() {
             });
         }
         if (ctx.path === '/sign-up/email') {
-          const email = String(ctx.body?.email || '').toLowerCase();
-          if (!signupAllowed(email, config))
+          if (!config.publicSignup)
             throw new APIError('FORBIDDEN', {
               code: 'SIGNUP_RESTRICTED',
               message: 'Registration restricted',
@@ -237,15 +236,6 @@ export function createAuth() {
           throw new APIError('BAD_REQUEST', {
             code: 'TRUST_DEVICE_DISABLED',
             message: 'Trust device disabled',
-          });
-        if (
-          ctx.path === '/change-email' &&
-          config.environment === 'staging' &&
-          !signupAllowed(String(ctx.body?.newEmail), config)
-        )
-          throw new APIError('FORBIDDEN', {
-            code: 'STAGING_TEST_ONLY',
-            message: 'Address not authorised for staging',
           });
         if (ctx.path === '/two-factor/disable') {
           const current = await getSessionFromCtx(ctx);
