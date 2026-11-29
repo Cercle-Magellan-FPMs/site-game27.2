@@ -22,19 +22,13 @@ Les opérations sensibles exigent une réauthentification récente (10 minutes) 
 
 ## Staging fermé
 
-`APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=false`, `REAL_DATA_COLLECTION_ENABLED=false`. La création d’un compte nécessite une invitation à usage unique émise hors HTTP et une adresse fictive `@example.invalid`. Même avec les deux drapeaux à true, le staging impose encore ces invitations et adresses fictives. Le téléphone ou nom d’un vrai participant ne doit pas être saisi pendant les tests.
+`APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=false`, `REAL_DATA_COLLECTION_ENABLED=false`. Aucun code d’invitation n’est demandé. La variable privée `STAGING_SIGNUP_ALLOWLIST` contient les seules adresses autorisées, séparées par des virgules ; elle est vide par défaut (inscription fermée). Le serveur normalise espaces et casse et vérifie cette liste à chaque création et changement d’email en staging. Même avec les deux drapeaux publics à true, une adresse absente de cette liste est refusée. Cette exception staging ne permet pas de contourner les drapeaux d’ouverture en production.
 
-Pour préparer un test, depuis le conteneur applicatif ou un poste administrateur disposant de l’environnement privé :
-
-```sh
-npm run admin -- invite-test --email player@example.invalid --output /private/path/invite.txt
-```
-
-Le fichier de sortie, créé en 600 sans écraser un fichier existant, contient un lien privé expirant en 24 heures. Ne pas le commiter, le journaliser ni le publier. Le code d’invitation est consommé avant création ; si la création échoue après consommation, émettre une nouvelle invitation.
+Ajouter une adresse dans les paramètres privés Dokploy, puis redéployer GAME dev. Ne jamais commiter la liste réelle. Le titulaire d’un compte personnel de test doit en faire explicitement la demande ; les tests automatisés utilisent toujours des données fictives. Les inscriptions événement/tournoi et la collecte générale restent désactivées. La commande historique `invite-test` et le champ d’invitation ont été retirés.
 
 ## Premier superadministrateur
 
-Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. En staging, employer uniquement un compte fictif de test, créé sur invitation et vérifié via Mailpit privé.
+Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. En staging, utiliser une adresse de test autorisée dans la configuration privée et vérifier le compte via Mailpit privé. Aucun email réel n’est expédié par Mailpit.
 
 ```sh
 npm run admin -- prepare-bootstrap --output /private/path/bootstrap.token

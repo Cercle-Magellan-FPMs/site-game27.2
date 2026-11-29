@@ -2,7 +2,7 @@
 
 Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN et phase 2 : comptes, profils, sessions, MFA et RBAC par UUID d’édition/tournoi. Aucun SSO externe.
 
-Le déploiement autorisé reste exclusivement **Site GAME dev**. Le staging exige des invitations fictives ; inscriptions au GAME, équipes et paiements ne sont pas implémentés. Aucune collecte personnelle réelle avant validation de la confidentialité et de la conservation.
+Le déploiement autorisé reste exclusivement **Site GAME dev**. Le staging réserve la création de comptes aux adresses explicitement autorisées dans la configuration privée, sans code d’invitation ; inscriptions au GAME, équipes et paiements ne sont pas implémentés. Les tests automatisés utilisent des données fictives ; les comptes personnels de test nécessitent une demande explicite du titulaire. La collecte générale reste désactivée avant validation de la confidentialité et de la conservation.
 
 ## Installation
 

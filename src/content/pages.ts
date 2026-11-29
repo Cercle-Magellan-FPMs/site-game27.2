@@ -225,8 +225,8 @@ export const pages: Record<string, PageContent> = {
   confidentialite: {
     title: p('Confidentialité.', 'Privacy.'),
     intro: p(
-      'Le site public informe sur le GAME. L’espace de comptes du staging est réservé aux invitations fictives de test. Les inscriptions au GAME et les paiements ne sont pas activés.',
-      'The public website provides GAME information. Staging accounts are restricted to fictional test invitations. Event registration and payments are not enabled.',
+      'Le site public informe sur le GAME. L’espace de comptes du staging est réservé aux adresses de test explicitement autorisées. Les inscriptions au GAME et les paiements ne sont pas activés.',
+      'The public website provides GAME information. Staging accounts are restricted to explicitly authorised test addresses. Event registration and payments are not enabled.',
     ),
     blocks: [
       {

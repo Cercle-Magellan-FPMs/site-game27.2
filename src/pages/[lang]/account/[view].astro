@@ -66,8 +66,8 @@ const endpoint: Record<string, string> = {
       <p class="notice">
         {t(
           lang,
-          'Environnement de test : comptes fictifs sur invitation uniquement. Ne saisissez aucune donnée personnelle réelle.',
-          'Test environment: fictional accounts by invitation only. Do not enter real personal information.',
+          'Environnement de test : création de compte réservée aux adresses autorisées. Les inscriptions à l’événement sont désactivées.',
+          'Test environment: account creation is restricted to authorised addresses. Event registration is disabled.',
         )}
       </p>
     )}
@@ -134,10 +134,6 @@ const endpoint: Record<string, string> = {
                     English
                   </option>
                 </select>
-              </label>
-              <label>
-                {t(lang, 'Code d’invitation de test', 'Test invitation code')}
-                <input name="invitationCode" autocomplete="off" />
               </label>
             </>
           )}

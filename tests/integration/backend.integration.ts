@@ -329,43 +329,46 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
       403,
     );
   });
-  it('requires invitation tokens when staging is closed and refuses their replay', async () => {
+  it('allows only explicitly authorised staging addresses without an invitation code', async () => {
     process.env.APP_ENV = 'staging';
     process.env.BETTER_AUTH_URL = 'https://stage.example.invalid';
+    process.env.STAGING_SIGNUP_ALLOWLIST = ' Allowed@example.invalid ';
     const auth = createAuth();
     process.env.APP_ENV = 'test';
     process.env.BETTER_AUTH_URL = origin;
-    const email = 'invite@example.invalid';
-    const data = {
-      email,
-      password,
-      name: 'Player Invite',
-      firstName: 'Player',
-      lastName: 'Invite',
-      language: 'fr',
-    };
-    const req = (invite?: string) =>
+    delete process.env.STAGING_SIGNUP_ALLOWLIST;
+    const req = (email: string) =>
       new Request('https://stage.example.invalid/api/auth/sign-up/email', {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          origin: 'https://stage.example.invalid',
-          ...(invite ? { 'x-game-invite': invite } : {}),
-        },
-        body: JSON.stringify(data),
+        headers: { 'content-type': 'application/json', origin: 'https://stage.example.invalid' },
+        body: JSON.stringify({
+          email,
+          password,
+          name: 'Player Test',
+          firstName: 'Player',
+          lastName: 'Test',
+          language: 'fr',
+        }),
       });
-    expect((await auth.handler(req())).status).toBe(403);
-    const invitation = randomBytes(32).toString('base64url');
-    await getDb()
-      .insert(s.verification)
-      .values({
-        id: randomUUID(),
-        identifier: 'test-invite:' + email,
-        value: tokenHash(invitation),
-        expiresAt: new Date(Date.now() + 60000),
-      });
-    expect((await auth.handler(req(invitation))).status).toBe(200);
-    expect((await auth.handler(req(invitation))).status).toBe(403);
+    expect((await auth.handler(req('unlisted@example.invalid'))).status).toBe(403);
+    expect((await auth.handler(req('allowed@example.invalid'))).status).toBe(200);
+    const [user] = await getDb()
+      .select()
+      .from(s.user)
+      .where(eq(s.user.email, 'allowed@example.invalid'));
+    const roles = await getDb()
+      .select()
+      .from(s.roleAssignment)
+      .where(eq(s.roleAssignment.userId, user.id));
+    expect(roles.map((r) => r.roleId)).toEqual([baseRoles.user]);
+    process.env.APP_ENV = 'staging';
+    process.env.BETTER_AUTH_URL = 'https://stage.example.invalid';
+    process.env.PUBLIC_SIGNUP_ENABLED = 'true';
+    process.env.REAL_DATA_COLLECTION_ENABLED = 'true';
+    const closed = createAuth();
+    process.env.APP_ENV = 'test';
+    process.env.BETTER_AUTH_URL = origin;
+    expect((await closed.handler(req('anyone@example.invalid'))).status).toBe(403);
   });
   it('enforces native login rate limiting', async () => {
     process.env.APP_ENV = 'staging';

@@ -25,8 +25,8 @@ export const messages: Record<string, string> = {
     'Confirm your password in security settings.',
   ),
   SIGNUP_RESTRICTED: text(
-    'Création de compte réservée aux invitations de test.',
-    'Account creation is restricted to test invitations.',
+    'Création de compte réservée aux adresses autorisées.',
+    'Account creation is restricted to authorised addresses.',
   ),
   FORBIDDEN: text('Vous ne disposez pas de cette permission.', 'You do not have this permission.'),
   RATE_LIMITED: text(
@@ -46,8 +46,8 @@ export const messages: Record<string, string> = {
     'This operation on your own account is not allowed.',
   ),
   STAGING_TEST_ONLY: text(
-    'Utilisez uniquement des données fictives de test.',
-    'Use fictional test data only.',
+    'Cette adresse n’est pas autorisée sur cet environnement de test.',
+    'This address is not authorised in this test environment.',
   ),
 };
 export const genericError = () =>
@@ -63,12 +63,7 @@ function readPrivateLink() {
     const confirmation = document.querySelector<HTMLFormElement>('[data-kind=confirm-email]');
     if (confirmation) confirmation.hidden = false;
   }
-  const invite = fragment.get('invite');
-  if (invite) {
-    const input = document.querySelector<HTMLInputElement>('[name=invitationCode]');
-    if (input) input.value = invite;
-  }
-  if (fragment.has('token') || invite) history.replaceState(null, '', location.pathname);
+  if (fragment.has('token')) history.replaceState(null, '', location.pathname);
 }
 readPrivateLink();
 window.addEventListener('hashchange', readPrivateLink);
@@ -85,10 +80,6 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (data.confirmPassword && data.confirmPassword !== (data.password || data.newPassword))
         throw new Error(text('Les mots de passe ne correspondent pas.', 'Passwords do not match.'));
-      if (data.invitationCode) {
-        headers['x-game-invite'] = String(data.invitationCode);
-        delete data.invitationCode;
-      }
       if (kind === 'signup') data.name = String(data.firstName) + ' ' + String(data.lastName);
       let endpoint = form.dataset.endpoint!;
       if (kind === 'challenge' && data.recovery) {

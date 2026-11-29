@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { getDb } from '../db';
 import * as s from '../db/schema';
 import { baseRoles } from '../db/resource-ids';
-import { backendConfig } from '../config';
+import { backendConfig, signupAllowed } from '../config';
 import { sendMail } from '../notifications/mail';
 const names = z.string().trim().min(1).max(80);
 const language = (user: unknown) =>
@@ -185,29 +185,11 @@ export function createAuth() {
         }
         if (ctx.path === '/sign-up/email') {
           const email = String(ctx.body?.email || '').toLowerCase();
-          if (config.environment === 'staging' || !config.publicSignup) {
-            if (!email.endsWith('@example.invalid'))
-              throw new APIError('FORBIDDEN', {
-                code: 'SIGNUP_RESTRICTED',
-                message: 'Registration restricted',
-              });
-            const invitation = ctx.headers?.get('x-game-invite') || '';
-            const result = await db
-              .delete(s.verification)
-              .where(
-                and(
-                  eq(s.verification.identifier, 'test-invite:' + email),
-                  eq(s.verification.value, tokenHash(invitation)),
-                  gt(s.verification.expiresAt, new Date()),
-                ),
-              )
-              .returning({ id: s.verification.id });
-            if (!invitation || result.length !== 1)
-              throw new APIError('FORBIDDEN', {
-                code: 'SIGNUP_RESTRICTED',
-                message: 'Registration restricted',
-              });
-          }
+          if (!signupAllowed(email, config))
+            throw new APIError('FORBIDDEN', {
+              code: 'SIGNUP_RESTRICTED',
+              message: 'Registration restricted',
+            });
           if (ctx.body?.role || ctx.body?.disabledAt || ctx.body?.twoFactorEnabled)
             throw new APIError('BAD_REQUEST', { code: 'INVALID_INPUT', message: 'Invalid input' });
         }
@@ -259,11 +241,11 @@ export function createAuth() {
         if (
           ctx.path === '/change-email' &&
           config.environment === 'staging' &&
-          !String(ctx.body?.newEmail).endsWith('@example.invalid')
+          !signupAllowed(String(ctx.body?.newEmail), config)
         )
           throw new APIError('FORBIDDEN', {
             code: 'STAGING_TEST_ONLY',
-            message: 'Test accounts only',
+            message: 'Address not authorised for staging',
           });
         if (ctx.path === '/two-factor/disable') {
           const current = await getSessionFromCtx(ctx);

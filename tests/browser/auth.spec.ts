@@ -20,6 +20,7 @@ for (const language of ['fr', 'en'])
       (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
         .violations,
     ).toEqual([]);
+    await expect(page.locator('[name=invitationCode]')).toHaveCount(0);
     await page.locator('[name=firstName]').fill('Fictional');
     await page.locator('[name=lastName]').fill('Player');
     await page.locator('[name=email]').fill(email);

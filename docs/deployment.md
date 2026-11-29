@@ -34,6 +34,6 @@ Configurer en privé DATABASE_URL avec le rôle runtime non-superutilisateur et 
 
 Séquence : vérifier absence de déploiement automatique de production sur le dépôt/branche, tests complets, push main, sauvegarde privée des paramètres, migrations et seed manuels via accès interne/SSH, déploiement Dokploy, `/health` et `/ready`, comptes fictifs et emails Mailpit, contrôle des logs/ressources et des autres services. Ne jamais publier de secret ou modifier NPM/DNS/pfSense/Kubernetes pour résoudre une erreur.
 
-Le staging impose APP_ENV=staging, PUBLIC_SIGNUP_ENABLED=false et REAL_DATA_COLLECTION_ENABLED=false. La phase 2 ne propose aucune inscription événement, équipe ou paiement. Les secrets locaux et snapshots Dokploy restent hors Git avec permissions 600.
+Le staging impose APP_ENV=staging, PUBLIC_SIGNUP_ENABLED=false et REAL_DATA_COLLECTION_ENABLED=false. Configurer les seules adresses de test autorisées dans STAGING_SIGNUP_ALLOWLIST (liste privée séparée par des virgules, vide par défaut) ; aucun code d’invitation n’est nécessaire. La phase 2 ne propose aucune inscription événement, équipe ou paiement. Les secrets locaux et snapshots Dokploy restent hors Git avec permissions 600.
 
 Le rollback vers l’image phase 1 conserve PostgreSQL et son volume : ses tables supplémentaires sont compatibles avec cette version qui ne les utilise pas. Ne supprimer aucun volume ou migration. Une destination indépendante de sauvegarde n’étant pas encore disponible, la capacité préparée et testée ne constitue pas une sauvegarde automatisée active.

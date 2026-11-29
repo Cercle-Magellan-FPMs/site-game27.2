@@ -78,26 +78,6 @@ try {
     console.log(
       'Superadministrator assigned. MFA enrollment and verified session are required before administration.',
     );
-  } else if (action === 'invite-test') {
-    const email = z.email().parse(option('email')).toLowerCase();
-    if (!email.endsWith('@example.invalid'))
-      throw new Error('Only fictional @example.invalid test accounts are allowed');
-    const token = randomBytes(32).toString('base64url');
-    await db.transaction(async (tx) => {
-      await tx.delete(s.verification).where(eq(s.verification.identifier, 'test-invite:' + email));
-      await tx.insert(s.verification).values({
-        id: randomUUID(),
-        identifier: 'test-invite:' + email,
-        value: hash(token),
-        expiresAt: new Date(Date.now() + 24 * 3600000),
-      });
-    });
-    await writeFile(
-      option('output'),
-      `${process.env.BETTER_AUTH_URL}/fr/account/signup/#invite=${token}\n`,
-      { mode: 0o600, flag: 'wx' },
-    );
-    console.log('Test invitation saved privately; one use, 24 hours.');
   } else if (action === 'recover-mfa') {
     const id = z.uuid().parse(option('user-id'));
     await db.transaction(async (tx) => {
@@ -118,10 +98,7 @@ try {
     console.log(
       'MFA reset and sessions revoked. Re-enrollment and second-factor verification remain mandatory.',
     );
-  } else
-    throw new Error(
-      'Commands: prepare-bootstrap, bootstrap, invite-test, prepare-recovery, recover-mfa',
-    );
+  } else throw new Error('Commands: prepare-bootstrap, bootstrap, prepare-recovery, recover-mfa');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'CLI operation failed');
   process.exitCode = 1;

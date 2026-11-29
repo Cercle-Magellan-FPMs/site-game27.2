@@ -2,7 +2,7 @@
 
 ## Frontières
 
-Les pages publiques restent ouvertes, mais ne collectent aucune inscription événement/tournoi. Les comptes staging sont réservés aux invitations fictives. `noindex` et `Cache-Control: no-store` complètent les contrôles d’accès des espaces privés ; ils ne les remplacent pas. Aucune donnée personnelle réelle n’est autorisée tant que les textes légaux, durées de conservation et modalités n’ont pas été validés.
+Les pages publiques restent ouvertes, mais ne collectent aucune inscription événement/tournoi. Les comptes staging sont réservés aux adresses explicitement autorisées dans `STAGING_SIGNUP_ALLOWLIST`, sans code d’invitation. Une liste vide interdit la création de comptes, même si les drapeaux publics sont activés. `noindex` et `Cache-Control: no-store` complètent les contrôles d’accès des espaces privés ; ils ne les remplacent pas. Un compte personnel de test exige une demande explicite du titulaire ; la collecte générale de participants reste désactivée avant validation des textes légaux, durées de conservation et modalités.
 
 Le code ne fait confiance ni au slug, ni au rôle, ni à l’UUID d’une requête sans résoudre la ressource et vérifier ses autorisations. Les fonctions de services et les routes API effectuent les contrôles. Les coordonnées de compte ne sont jamais exposées par le site public.
 
