@@ -1,6 +1,6 @@
 # Modèle implémenté — phase 2
 
-14 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
+15 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
 
 | Table             | Usage                                                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -8,7 +8,7 @@
 | profile           | Pseudos et téléphone E.164 facultatifs, pays BE par défaut ; relation 1:1 au compte.                               |
 | auth_account      | Credentials natifs Better Auth ; mots de passe dérivés uniquement par la bibliothèque.                             |
 | auth_session      | Sessions, expiration, preuve de MFA et fraîcheur de réauthentification ; cascade à la suppression du compte.       |
-| auth_verification | Vérifications natives, liens email consommables, invitations de test et secrets CLI hachés/expirables.             |
+| auth_verification | Vérifications natives, liens email consommables et secrets CLI hachés/expirables.                                  |
 | auth_two_factor   | Secrets et codes de secours chiffrés, enrôlement, budget d’échecs et verrouillage natifs.                          |
 | auth_rate_limit   | Compteurs atomiques partagés entre processus.                                                                      |
 | edition           | UUID stable, legacyId unique, slug, dates, lieu et statut vérifiés.                                                |
@@ -32,3 +32,5 @@ Les événements d’audit conservent des identifiants minimaux après traitemen
 `db:seed` initialise GAME 27 et les tournois LoL, Smash et Counter-Strike à partir des contenus existants. Counter-Strike reste non confirmé. Aucun prix ou règlement manquant n’est inventé. Les UUID sont explicitement mappés aux legacyIds dans `resource-ids.ts`.
 
 Aucun compte, administrateur, paiement, équipe, inscription, bracket, check-in ou formulaire dynamique n’est créé par le seed. Ces tables restent hors phase 2.
+
+`mail_configuration` : une ligne par édition (FK UUID), adresse Google et nom d’expéditeur, mot de passe d’application chiffré, auteur et date de dernière modification. Suppression d’une édition : cascade ; suppression de l’auteur : référence mise à null. Le journal de configuration ne copie aucune adresse ni credential. Migration additive `0002_secret_cardiac.sql`, compatible avec l’application précédente.

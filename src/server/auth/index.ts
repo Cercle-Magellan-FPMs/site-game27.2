@@ -40,6 +40,13 @@ export function createAuth() {
     }).toString();
     await sendMail(user.email, language(user), kind, link.toString());
   }
+  async function securityNotice(user: { email: string }) {
+    try {
+      await sendMail(user.email, language(user), 'security');
+    } catch {
+      console.warn('Security notification delivery unavailable');
+    }
+  }
   return betterAuth({
     appName: 'GAME',
     logger: { disabled: true },
@@ -94,7 +101,7 @@ export function createAuth() {
           .update(s.session)
           .set({ mfaVerifiedAt: null, stepUpAt: null })
           .where(eq(s.session.userId, user.id));
-        await sendMail(user.email, language(user), 'security');
+        await securityNotice(user);
       },
     },
     emailVerification: {
@@ -300,11 +307,7 @@ export function createAuth() {
           !(ctx.context.returned instanceof APIError) &&
           ctx.context.session
         ) {
-          await sendMail(
-            ctx.context.session.user.email,
-            language(ctx.context.session.user),
-            'security',
-          );
+          await securityNotice(ctx.context.session.user);
         }
       }),
     },

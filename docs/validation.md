@@ -33,3 +33,7 @@ Le 29 novembre 2026, PostgreSQL 18 réel et données exclusivement fictives :
 - Aucun compte réel ni administrateur de staging créé par ces tests locaux. Les comptes administratifs des tests sont limités à la base isolée `game_test`.
 
 La CI exécute aussi une construction Docker et un smoke test du processus sans secrets ni migrations automatiques. Les vérifications du déploiement réel sont effectuées séparément, uniquement sur GAME dev. Aucune sauvegarde distante ou planification n’est active : le stockage et les modalités seront choisis ultérieurement.
+
+## SMTP configurable depuis le panel
+
+17 tests d’intégration couvrent désormais aussi la configuration Gmail par comité, son refus sans MFA ou hors édition, les DTO sans secrets, le chiffrement natif, l’audit minimal, le retrait immédiat de permissions, l’échec de connexion sans écrasement et le destinataire de test fixé au compte Google. Les connexions Google sont simulées dans ces tests, aucune configuration Gmail réelle n’est inventée. Playwright contrôle également la page SMTP FR/EN, son champ secret vide et son accessibilité.

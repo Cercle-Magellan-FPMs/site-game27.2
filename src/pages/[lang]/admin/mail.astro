@@ -1,0 +1,190 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { isLanguage, t } from '../../../lib/i18n';
+import { z } from 'zod';
+import { inArray } from 'drizzle-orm';
+import { getDb } from '../../../server/db';
+import { edition } from '../../../server/db/schema';
+import { effectivePermissions, authorize } from '../../../server/services/permissions';
+import { mailSettings } from '../../../server/services/mail-settings';
+import { activeMailEditionId } from '../../../server/notifications/transport';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const p = Astro.locals.principal!;
+let editions: { id: string; name: string }[] = [];
+let selected = '';
+let settings: Awaited<ReturnType<typeof mailSettings>> | undefined;
+try {
+  const rights = (await effectivePermissions(p.user.id)).filter(
+    (r) => r.permission === 'mail.manage',
+  );
+  const global = rights.some((r) => r.scope === 'platform');
+  const scopes = rights
+    .filter((r) => r.scope === 'edition' && r.editionId)
+    .map((r) => r.editionId!);
+  selected = z
+    .uuid()
+    .parse(
+      Astro.url.searchParams.get('editionId') || (global ? await activeMailEditionId() : scopes[0]),
+    );
+  await authorize(p, 'mail.manage', { editionId: selected });
+  editions = await getDb()
+    .select({ id: edition.id, name: edition.name })
+    .from(edition)
+    .where(global ? undefined : inArray(edition.id, scopes));
+  settings = await mailSettings(p, selected);
+} catch {
+  Astro.response.status = 403;
+}
+---
+
+<Layout lang={lang} title={t(lang, 'Configuration des emails', 'Email configuration')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / SMTP</p>
+    <h1>{t(lang, 'Configuration des emails', 'Email configuration')}</h1>
+    <p>
+      {t(
+        lang,
+        'Connectez un compte Gmail pour les emails de votre édition. Les emails des comptes utilisent la configuration de l’édition mise en avant.',
+        'Connect Gmail for your edition’s emails. Account emails use the featured edition’s configuration.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    {settings ? (
+      <>
+        <form method="get" class="admin-form">
+          <label>
+            {t(lang, 'Édition', 'Edition')}
+            <select name="editionId">
+              {editions.map((e) => (
+                <option value={e.id} selected={e.id === selected}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button class="button outline">{t(lang, 'Afficher', 'Show')}</button>
+        </form>
+        <p class="notice">
+          {t(
+            lang,
+            'La MFA et une confirmation récente du mot de passe sont nécessaires pour modifier cette configuration.',
+            'MFA and recent password confirmation are required to change these settings.',
+          )}{' '}
+          <a href={`/${lang}/account/security/`}>{t(lang, 'Sécurité', 'Security')}</a>
+        </p>
+        <p>
+          {settings.configured
+            ? t(
+                lang,
+                'Gmail configuré. Le mot de passe enregistré ne peut pas être affiché.',
+                'Gmail is configured. The stored password cannot be displayed.',
+              )
+            : t(
+                lang,
+                'Aucun compte Gmail configuré pour cette édition.',
+                'No Gmail account is configured for this edition.',
+              )}
+        </p>
+        {!settings.encryptionReady && (
+          <p class="notice">
+            {t(
+              lang,
+              'La clé de chiffrement doit être configurée par l’administrateur technique avant l’enregistrement.',
+              'The technical administrator must configure the encryption key before settings can be saved.',
+            )}
+          </p>
+        )}
+        <p>
+          {t(
+            lang,
+            'Activez la validation en deux étapes du compte Google, puis générez un mot de passe d’application dédié au GAME.',
+            'Enable Google 2-Step Verification, then generate an app password dedicated to GAME.',
+          )}{' '}
+          <a
+            class="text-link"
+            href={`https://support.google.com/accounts/answer/185833?hl=${lang}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t(lang, 'Aide Google', 'Google help')}
+          </a>
+        </p>
+        <form
+          method="post"
+          class="account-form"
+          data-endpoint="/api/admin/mail-settings"
+          data-success={`/${lang}/admin/mail/?editionId=${selected}`}
+        >
+          <input type="hidden" name="editionId" value={selected} />
+          <label>
+            {t(lang, 'Adresse du compte Google', 'Google account email')}
+            <input
+              name="accountEmail"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength="254"
+              value={settings.configuration?.accountEmail || ''}
+            />
+          </label>
+          <label>
+            {t(lang, 'Nom de l’expéditeur', 'Sender name')}
+            <input
+              name="senderName"
+              required
+              maxlength="80"
+              value={settings.configuration?.senderName || 'GAME'}
+            />
+          </label>
+          <label>
+            {t(
+              lang,
+              'Nouveau mot de passe d’application Google (16 caractères)',
+              'New Google app password (16 characters)',
+            )}
+            <input
+              type="password"
+              name="appPassword"
+              autocomplete="new-password"
+              required
+              minlength="16"
+              maxlength="32"
+            />
+          </label>
+          <button class="button" disabled={!settings.encryptionReady}>
+            {t(lang, 'Tester la connexion et enregistrer', 'Test connection and save')}
+          </button>
+          <p role="status" data-feedback></p>
+        </form>
+        <form method="post" class="account-form" data-endpoint="/api/admin/mail-test">
+          <input type="hidden" name="editionId" value={selected} />
+          <p>
+            {t(
+              lang,
+              'Le message de test sera envoyé uniquement à l’adresse Google configurée.',
+              'The test message will only be sent to the configured Google address.',
+            )}
+          </p>
+          <button class="button outline" disabled={!settings.configured}>
+            {t(lang, 'Envoyer un email de test', 'Send a test email')}
+          </button>
+          <p role="status" data-feedback></p>
+        </form>
+      </>
+    ) : (
+      <p class="notice">
+        {t(
+          lang,
+          'Accès refusé. Vérifiez votre MFA et vos permissions de comité sur cette édition.',
+          'Access denied. Check MFA and committee permissions for this edition.',
+        )}
+      </p>
+    )}
+    <a class="text-link" href={`/${lang}/admin/`}>
+      {t(lang, 'Retour à l’administration', 'Back to administration')}
+    </a>
+  </section>
+  <script src="../../../scripts/account.ts"></script>
+</Layout>

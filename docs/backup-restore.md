@@ -34,10 +34,12 @@ Avec une base isolée réelle `game_test`, PostgreSQL 18 et age :
 npm run test:backup
 ```
 
-La suite sauvegarde et chiffre les données fictives, crée une nouvelle base `game_restore_*`, restaure, compare six tables (comptes, éditions, tournois, rôles, attributions, audit), puis supprime uniquement cette base temporaire créée par le test. Aucun volume ni donnée existante n’est supprimé.
+La suite sauvegarde et chiffre les données fictives, crée une nouvelle base `game_restore_*`, restaure, compare sept tables (comptes, éditions, tournois, rôles, attributions, audit, configuration SMTP), puis supprime uniquement cette base temporaire créée par le test. Aucun volume ni donnée existante n’est supprimé.
 
 ## Migrations et rollback
 
 `npm run db:migrate` est une commande opérateur séparée ; elle n’est jamais appelée au démarrage web. Utiliser le compte de migration avec une seule connexion. Les migrations Drizzle sont versionnées et journalisées ; `npm run db:seed` est idempotent et ne crée pas de compte.
 
 La phase 2 ajoute des tables ; l’application phase 1 peut être redéployée sans les supprimer. En cas de rollback, revenir à l’image/commit précédent en conservant la DB et ses volumes. Ne pas annuler une migration par suppression de données. Pour les futures modifications destructives, prévoir une stratégie d’extension puis retrait et une compatibilité testée avec les deux versions avant de migrer.
+
+Conserver et restaurer séparément la clé privée `SMTP_SETTINGS_SECRET` avec les paramètres privés de l’application. Une archive PostgreSQL seule ne permet pas de déchiffrer les identifiants Gmail sans cette clé. Sa perte impose de reconfigurer un mot de passe d’application depuis le panel. Ne pas changer cette clé sans migration de chiffrement ou reconfiguration contrôlée.

@@ -2,7 +2,7 @@
 
 ## Frontières
 
-Les pages publiques et la création de comptes de la bêta sont ouvertes. Aucun code d’invitation ni restriction par adresse n’est appliqué. Les deux drapeaux `PUBLIC_SIGNUP_ENABLED` et `REAL_DATA_COLLECTION_ENABLED` doivent être activés pour permettre les créations ; `.env.example` conserve des valeurs fermées par défaut. Le rôle initial reste `user` et la vérification email obligatoire. Mailpit capture les messages sans livraison externe, ce qui est indiqué dans les interfaces. Aucune inscription événement/tournoi n’est proposée. `noindex` et `Cache-Control: no-store` complètent les contrôles des espaces privés ; ils ne les remplacent pas.
+Les pages publiques et la création de comptes de la bêta sont ouvertes. Aucun code d’invitation ni restriction par adresse n’est appliqué. Les deux drapeaux `PUBLIC_SIGNUP_ENABLED` et `REAL_DATA_COLLECTION_ENABLED` doivent être activés pour permettre les créations ; `.env.example` conserve des valeurs fermées par défaut. Le rôle initial reste `user` et la vérification email obligatoire. Gmail est configurable par édition par le comité authentifié avec MFA. L’absence de configuration est indiquée dans les interfaces. Aucune inscription événement/tournoi n’est proposée. `noindex` et `Cache-Control: no-store` complètent les contrôles des espaces privés ; ils ne les remplacent pas.
 
 Le code ne fait confiance ni au slug, ni au rôle, ni à l’UUID d’une requête sans résoudre la ressource et vérifier ses autorisations. Les fonctions de services et les routes API effectuent les contrôles. Les coordonnées de compte ne sont jamais exposées par le site public.
 
@@ -18,9 +18,9 @@ Le code ne fait confiance ni au slug, ni au rôle, ni à l’UUID d’une requê
 
 ## Infrastructure
 
-PostgreSQL 18 et Mailpit appartiennent exclusivement à Site GAME dev. Pas de port PostgreSQL publié. Le volume PG18 monte `/var/lib/postgresql`. `game_dev` et `game_migrate` sont des rôles non-superutilisateurs distincts ; seul le second possède le schéma. Les secrets de migration ne sont pas dans l’environnement du processus web. Le compte initial d’administration DB est réservé aux opérations privées.
+PostgreSQL 18 appartient exclusivement à Site GAME dev. Pas de port PostgreSQL publié. Le volume PG18 monte `/var/lib/postgresql`. `game_dev` et `game_migrate` sont des rôles non-superutilisateurs distincts ; seul le second possède le schéma. Les secrets de migration ne sont pas dans l’environnement du processus web. Le compte initial d’administration DB est réservé aux opérations privées.
 
-Mailpit n’a ni relais SMTP ni domaine public. SMTP est uniquement sur le réseau interne ; l’interface HTTP est liée à `127.0.0.1:8025` sur la VM, accessible par SSH. Ne pas l’ajouter à NPM/DNS ni utiliser un relais réel sans validation.
+Gmail utilise smtp.gmail.com:465 avec TLS natif et vérification de certificat. Le mot de passe d’application est chiffré par Better Auth sous une clé dédiée `SMTP_SETTINGS_SECRET` hors base/Git. Les secrets ne sont pas affichés dans l’interface ni les erreurs. Les changements nécessitent `mail.manage`, MFA, réauthentification récente, validation d’origine et rate limiting, et sont audités. Le test d’envoi n’accepte aucun destinataire arbitraire. Aucun Mailpit n’est requis en staging.
 
 ## Tests et limites
 

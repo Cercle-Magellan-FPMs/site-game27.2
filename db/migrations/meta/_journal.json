@@ -15,6 +15,13 @@
       "when": 1795977916594,
       "tag": "0001_long_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795991837066,
+      "tag": "0002_secret_cardiac",
+      "breakpoints": true
     }
   ]
 }

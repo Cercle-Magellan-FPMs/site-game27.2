@@ -29,3 +29,7 @@ Un capitaine d’équipe reste une future permission métier, pas un rôle admin
 ## Tests
 
 Les tests d’intégration PostgreSQL vérifient les services et les routes HTTP : absence de MFA, substitution d’UUID, même slug dans une autre édition, auto-promotion, retrait immédiat, rôle responsable mal borné, désactivation et codes de récupération rejoués. Voir aussi `authentication.md` pour le bootstrap CLI et la passation.
+
+## Emails Gmail
+
+`mail.manage` est accordé au rôle `comitee` uniquement dans ses attributions d’édition et au `superadmin` au niveau plateforme. Les responsables de tournoi n’obtiennent pas cette permission. GET/POST du SMTP résolvent l’UUID d’édition et recontrôlent ces attributions ; les mutations imposent également MFA vérifiée et réauthentification récente. Un retrait prend effet dès la requête suivante. La configuration d’une autre édition ne change pas le transport de l’édition actuellement mise en avant. Les actions `mail.configured` et `mail.tested` portent l’UUID d’édition et l’auteur, jamais le secret ou l’adresse Google.

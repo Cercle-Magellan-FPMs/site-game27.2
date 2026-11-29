@@ -2,6 +2,11 @@ import QRCode from 'qrcode';
 const lang = document.documentElement.lang === 'en' ? 'en' : 'fr';
 export const text = (fr: string, en: string) => (lang === 'fr' ? fr : en);
 export const messages: Record<string, string> = {
+  SMTP_CONNECTION_FAILED: text(
+    'Connexion Gmail impossible. Vérifiez l’adresse et le mot de passe d’application.',
+    'Gmail connection failed. Check the email address and app password.',
+  ),
+  SMTP_NOT_CONFIGURED: text('Configurez Gmail avant le test.', 'Configure Gmail before testing.'),
   INVALID_INPUT: text('Vérifiez les champs du formulaire.', 'Check the form fields.'),
   INVALID_PHONE: text('Numéro de téléphone invalide.', 'Invalid phone number.'),
   INVALID_CREDENTIALS: text(

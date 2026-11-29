@@ -10,7 +10,7 @@ La création d’un compte reçoit uniquement le rôle standard `user`, depuis u
 
 Les liens email sont générés et validés par Better Auth. Ils sont transportés dans le fragment d’une URL de l’interface, jamais dans une URL HTTP exposée au reverse proxy. Le navigateur les transmet ensuite dans un corps POST JSON. Les liens de vérification ont, en plus de la signature/expiration natives, un registre de consommation atomique dans `auth_verification` ; une seconde utilisation est refusée. Les réinitialisations de mot de passe emploient le stockage à usage unique natif.
 
-Le changement d’email vérifie successivement l’ancienne et la nouvelle adresse, sans mise à jour non vérifiée. Les messages SMTP sont FR/EN selon la langue du compte. Mailpit capture les messages en staging ; aucun relais vers de vrais destinataires n’est configuré.
+Le changement d’email vérifie successivement l’ancienne et la nouvelle adresse, sans mise à jour non vérifiée. Les messages SMTP sont FR/EN selon la langue du compte. Le comité configure un compte Gmail par édition depuis le panel ; les emails de compte utilisent celui de l’édition mise en avant.
 
 ## Sessions et MFA
 
@@ -24,11 +24,11 @@ Les opérations sensibles exigent une réauthentification récente (10 minutes) 
 
 Sur GAME dev : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true`. Toute adresse peut créer un compte, sans code ni liste d’adresses autorisées. Les mêmes drapeaux contrôlent l’ouverture dans tous les environnements ; les valeurs par défaut restent fermées. Le rôle initial reste exclusivement `user`. Les inscriptions événement/tournoi ne sont pas implémentées.
 
-Mailpit reste privé et capture les emails de tous les destinataires sans les expédier. `SMTP_DELIVERY_MODE=capture` informe explicitement l’utilisateur de cette limite. Les comptes doivent toujours être vérifiés via leur lien natif ; le comité peut retrouver ce lien dans Mailpit privé. Ne jamais désactiver la vérification email pour contourner l’absence de SMTP. Les tests automatisés conservent des destinataires fictifs des domaines réservés.
+L’envoi dépend de la configuration Gmail dans `/{lang}/admin/mail/`, accessible au comité de l’édition et au superadministrateur après MFA. Sans SMTP configuré, les comptes peuvent être créés mais restent non vérifiés ; l’interface indique l’attente et permet de redemander un lien après configuration. La vérification native n’est jamais désactivée. Les fixtures automatisées emploient exclusivement un SMTP local sans relais et des destinataires fictifs.
 
 ## Premier superadministrateur
 
-Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. Le bootstrap exige un compte existant actif et vérifié. Avec Mailpit, retrouver le lien de vérification dans son interface privée ; aucun email réel n’est expédié.
+Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. Le bootstrap exige un compte existant actif et vérifié. Le premier compte de cette bêta a été vérifié pendant l’initialisation privée avant le retrait de Mailpit. Pour les nouveaux comptes, configurer Gmail et utiliser les liens email natifs.
 
 ```sh
 npm run admin -- prepare-bootstrap --output /private/path/bootstrap.token

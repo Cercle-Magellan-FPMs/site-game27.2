@@ -43,6 +43,7 @@ try {
       'role_definition',
       'role_assignment',
       'audit_event',
+      'mail_configuration',
     ]) {
       const a = await pool.query(`select count(*)::int n from "${table}"`),
         b = await check.query(`select count(*)::int n from "${table}"`);
@@ -51,7 +52,9 @@ try {
   } finally {
     await check.end();
   }
-  console.log('Encrypted backup and real PostgreSQL restoration verified; six table counts match.');
+  console.log(
+    'Encrypted backup and real PostgreSQL restoration verified; seven table counts match.',
+  );
 } finally {
   await pool.query(`drop database "${restored}"`);
   await pool.end();

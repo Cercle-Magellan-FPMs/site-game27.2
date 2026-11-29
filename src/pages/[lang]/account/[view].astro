@@ -1,5 +1,6 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
+import { mailStatus } from '../../../server/notifications/transport';
 import { isLanguage, t } from '../../../lib/i18n';
 import { backendEnabled, backendConfig } from '../../../server/config';
 import { getDb } from '../../../server/db';
@@ -25,7 +26,8 @@ const p = Astro.locals.principal;
 const enabled = backendEnabled();
 const staging = enabled && backendConfig().environment === 'staging';
 const signupOpen = enabled && backendConfig().publicSignup;
-const mailCapture = enabled && backendConfig().mailCapture;
+const emailStatus = enabled ? await mailStatus() : { configured: false, capture: false };
+const mailCapture = emailStatus.capture;
 const profile = p
   ? (await getDb().select().from(profiles).where(eq(profiles.userId, p.user.id)))[0]
   : undefined;
@@ -85,6 +87,15 @@ const endpoint: Record<string, string> = {
           'Beta emails are not being delivered yet. Contact the committee for account verification.',
         )}{' '}
         <a href={`/${lang}/contact/`}>{t(lang, 'Contacter le comité', 'Contact the committee')}</a>
+      </p>
+    )}
+    {enabled && !emailStatus.configured && (
+      <p class="notice">
+        {t(
+          lang,
+          'L’envoi des emails attend la configuration Gmail par le comité. Votre compte devra ensuite être vérifié.',
+          'Email delivery is waiting for the committee’s Gmail configuration. Your account will then need verification.',
+        )}
       </p>
     )}
     {!enabled && (
@@ -218,16 +229,23 @@ const endpoint: Record<string, string> = {
             <p>
               {t(
                 lang,
-                mailCapture
-                  ? 'Votre lien de vérification est conservé dans l’environnement de test. Contactez le comité pour vérifier votre compte.'
-                  : 'Consultez votre email et utilisez le lien de vérification. Vous pouvez demander un nouveau lien ci-dessous.',
-                mailCapture
-                  ? 'Your verification link is captured in the test environment. Contact the committee to verify your account.'
-                  : 'Check your email and use the verification link. You can request a new link below.',
+                !emailStatus.configured
+                  ? 'Le comité doit configurer l’envoi des emails. Vous pourrez ensuite demander un nouveau lien de vérification.'
+                  : mailCapture
+                    ? 'Votre lien de vérification est conservé dans l’environnement de test. Contactez le comité pour vérifier votre compte.'
+                    : 'Consultez votre email et utilisez le lien de vérification. Vous pouvez demander un nouveau lien ci-dessous.',
+                !emailStatus.configured
+                  ? 'The committee must configure email delivery. You can then request a new verification link.'
+                  : mailCapture
+                    ? 'Your verification link is captured in the test environment. Contact the committee to verify your account.'
+                    : 'Check your email and use the verification link. You can request a new link below.',
               )}
             </p>
           )}
-          <button class="button" disabled={!enabled}>
+          <button
+            class="button"
+            disabled={!enabled || (['verify', 'forgot'].includes(view) && !emailStatus.configured)}
+          >
             {labels.continue}
           </button>
           <p role="status" data-feedback></p>

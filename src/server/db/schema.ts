@@ -252,3 +252,14 @@ export const auditEvent = pgTable(
   },
   (t) => [index('audit_date').on(t.createdAt), index('audit_edition').on(t.editionId)],
 );
+
+export const mailConfiguration = pgTable('mail_configuration', {
+  editionId: uuid('edition_id')
+    .primaryKey()
+    .references(() => edition.id, { onDelete: 'cascade' }),
+  accountEmail: text('account_email').notNull(),
+  senderName: text('sender_name').notNull(),
+  passwordCiphertext: text('password_ciphertext').notNull(),
+  updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+  updatedAt: date('updated_at').notNull().defaultNow(),
+});

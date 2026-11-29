@@ -34,6 +34,7 @@ try {
       'roles.manage',
       'tournament.read',
       'audit.read',
+      'mail.manage',
     ];
     for (const id of permissions)
       await tx.insert(s.permission).values({ id, description: id }).onConflictDoNothing();
@@ -52,7 +53,14 @@ try {
         .insert(s.rolePermission)
         .values({ roleId: baseRoles.superadmin, permissionId: id })
         .onConflictDoNothing();
-    for (const id of ['admin.read', 'users.read', 'roles.manage', 'tournament.read', 'audit.read'])
+    for (const id of [
+      'admin.read',
+      'users.read',
+      'roles.manage',
+      'tournament.read',
+      'audit.read',
+      'mail.manage',
+    ])
       await tx
         .insert(s.rolePermission)
         .values({ roleId: baseRoles.comitee, permissionId: id })

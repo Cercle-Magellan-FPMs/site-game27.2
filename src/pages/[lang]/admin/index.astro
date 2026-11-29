@@ -69,7 +69,7 @@ try {
           </div>
         )}
         <p>
-          {t(lang, 'SMTP de test', 'Test SMTP')} :{' '}
+          {t(lang, 'Serveur email', 'Email server')} :{' '}
           {state.services.smtp
             ? t(lang, 'disponible', 'available')
             : t(lang, 'indisponible', 'unavailable')}
@@ -84,6 +84,12 @@ try {
             {t(lang, 'Sécurité', 'Security')}
           </a>
         </p>
+        <a
+          class="button outline"
+          href={`/${lang}/admin/mail/${editionId ? '?editionId=' + editionId : ''}`}
+        >
+          {t(lang, 'Configurer les emails Gmail', 'Configure Gmail emails')}
+        </a>
         <h2>{t(lang, 'Utilisateurs', 'Users')}</h2>
         {!state.global && (
           <p>

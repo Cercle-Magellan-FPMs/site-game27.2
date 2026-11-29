@@ -1,6 +1,8 @@
+import * as smtpModule from '../../src/server/notifications/transport';
+import { symmetricDecrypt } from 'better-auth/crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, beforeEach, afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { SMTPServer } from 'smtp-server';
@@ -22,7 +24,7 @@ import { manageUser } from '../../src/server/services/admin';
 import { baseRoles, resourceIds } from '../../src/server/db/resource-ids';
 import { ALL as authRoute } from '../../src/pages/api/auth/[...all]';
 import { GET as resourceRoute } from '../../src/pages/api/admin/resources/[...resource]';
-import { POST as adminRoute } from '../../src/pages/api/admin/[action]';
+import { GET as adminRouteGet, POST as adminRoute } from '../../src/pages/api/admin/[action]';
 import { POST as accountRoute } from '../../src/pages/api/account/[action]';
 const origin = 'http://127.0.0.1:4321';
 const password = 'Fictional.Test.Password.2026!';
@@ -162,6 +164,7 @@ beforeAll(async () => {
   Object.assign(process.env, {
     DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: randomBytes(48).toString('base64url'),
+    SMTP_SETTINGS_SECRET: randomBytes(48).toString('base64url'),
     BETTER_AUTH_URL: origin,
     APP_ENV: 'test',
     PUBLIC_SIGNUP_ENABLED: 'true',
@@ -183,6 +186,7 @@ beforeEach(async () => {
   );
   mails.length = 0;
 });
+afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {
   await new Promise<void>((resolve) => smtp.close(() => resolve()));
   await closePool();
@@ -613,5 +617,86 @@ describe('MFA and scoped authorisation services and HTTP routes', () => {
           .where(eq(s.verification.identifier, 'bootstrap-superadmin'))
       ).length,
     ).toBe(0);
+  });
+});
+
+describe('edition Gmail settings', () => {
+  it('allows MFA-verified committee accounts to configure only their edition and never returns or audits the app password', async () => {
+    const r = await root(),
+      c = await account();
+    const editionId = resourceIds['edition-game-27'];
+    await assignRole(r.p, { userId: c.p.user.id, roleId: baseRoles.comitee, editionId });
+    const data = {
+      editionId,
+      accountEmail: 'mail@example.org',
+      senderName: 'GAME',
+      appPassword: 'abcdefghijklmnop',
+    };
+    expect((await c.c.admin('mail-settings', data)).status).toBe(403);
+    await enableMfa(c.c);
+    const verify = vi.fn().mockResolvedValue(true),
+      sendMail = vi.fn().mockResolvedValue({});
+    const transport = vi
+      .spyOn(smtpModule, 'gmailTransport')
+      .mockReturnValue({ verify, sendMail, close: vi.fn() } as never);
+    expect((await c.c.admin('mail-settings', { ...data, editionId: randomUUID() })).status).toBe(
+      403,
+    );
+    expect((await c.c.admin('mail-settings', { ...data, host: 'arbitrary.example' })).status).toBe(
+      400,
+    );
+    expect(transport).not.toHaveBeenCalled();
+    expect((await c.c.admin('mail-settings', data)).status).toBe(200);
+    const [row] = await getDb()
+      .select()
+      .from(s.mailConfiguration)
+      .where(eq(s.mailConfiguration.editionId, editionId));
+    expect(row.passwordCiphertext).not.toContain(data.appPassword);
+    expect(
+      await symmetricDecrypt({
+        key: process.env.SMTP_SETTINGS_SECRET!,
+        data: row.passwordCiphertext,
+      }),
+    ).toBe(data.appPassword);
+    const headers = c.c.headers();
+    const state = await (
+      await adminRouteGet({
+        request: new Request(origin + '/api/admin/mail-settings', { headers }),
+        params: { action: 'mail-settings' },
+        url: new URL(origin + '/api/admin/mail-settings?editionId=' + editionId),
+      } as never)
+    ).json();
+    expect(state.configured).toBe(true);
+    expect(JSON.stringify(state)).not.toContain(data.appPassword);
+    expect(JSON.stringify(state)).not.toContain('passwordCiphertext');
+    expect((await c.c.admin('mail-test', { editionId })).status).toBe(200);
+    expect(sendMail.mock.calls[0][0].to).toBe(data.accountEmail);
+    const audit = await getDb()
+      .select()
+      .from(s.auditEvent)
+      .where(eq(s.auditEvent.action, 'mail.configured'));
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit)).not.toContain(data.appPassword);
+    expect(JSON.stringify(audit)).not.toContain(data.accountEmail);
+    verify.mockRejectedValue(new Error('SMTP rejected'));
+    expect(
+      (await c.c.admin('mail-settings', { ...data, appPassword: 'ponmlkjihgfedcba' })).status,
+    ).toBe(400);
+    const [unchanged] = await getDb()
+      .select()
+      .from(s.mailConfiguration)
+      .where(eq(s.mailConfiguration.editionId, editionId));
+    expect(unchanged.passwordCiphertext).toBe(row.passwordCiphertext);
+    const [assignment] = await getDb()
+      .select()
+      .from(s.roleAssignment)
+      .where(
+        and(
+          eq(s.roleAssignment.userId, c.p.user.id),
+          eq(s.roleAssignment.roleId, baseRoles.comitee),
+        ),
+      );
+    await removeRole(r.p, assignment.id);
+    expect((await c.c.admin('mail-test', { editionId })).status).toBe(403);
   });
 });

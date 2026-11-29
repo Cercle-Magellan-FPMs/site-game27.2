@@ -31,4 +31,10 @@ Les mutations de profil, permissions, état de compte et audit utilisent des tra
 
 Le RBAC peut recevoir des permissions spécialisées sans branchement par nom de rôle. `ensureTournamentRole` crée idempotemment un groupe borné à l’UUID d’un tournoi ; la future création de tournoi devra l’intégrer dans sa transaction métier. Les contrôles financiers, équipes, inscriptions, formulaires et CMS n’existent pas encore et ne sont pas présentés comme opérationnels.
 
-La future gestion des contenus conservera le contrat public, ajoutera les brouillons FR/EN et l’indication explicite des traductions manquantes. Pour les notifications de grande volumétrie, prévoir une outbox durable et des reprises ; la phase 2 utilise des envois SMTP directs à Mailpit privé.
+La future gestion des contenus conservera le contrat public, ajoutera les brouillons FR/EN et l’indication explicite des traductions manquantes. Pour les notifications de grande volumétrie, prévoir une outbox durable et des reprises ; la phase 2 utilise des envois SMTP Gmail directs, configurables par édition depuis le panel. Les messages de comptes indépendants d’une édition utilisent le transport de l’édition mise en avant.
+
+## Configuration SMTP
+
+`mail_configuration` conserve un compte Gmail par UUID d’édition, son nom d’expéditeur et un mot de passe d’application chiffré via les fonctions maintenues de Better Auth. La clé indépendante `SMTP_SETTINGS_SECRET` reste dans l’environnement privé. L’interface et les DTO ne retournent jamais le secret ni le ciphertext. `mail.manage` est accordé au comité sur ses éditions et au superadmin au niveau plateforme. La connexion Gmail doit être validée avant l’écriture transactionnelle et l’audit.
+
+Le serveur fixe smtp.gmail.com:465 avec TLS et n’accepte aucun hôte/port arbitraire depuis un formulaire. Le test d’envoi est limité à l’adresse Google configurée. Le transport environnemental reste disponible pour les fixtures SMTP locales et les déploiements administrés. Aucun relais Mailpit n’est requis en staging.

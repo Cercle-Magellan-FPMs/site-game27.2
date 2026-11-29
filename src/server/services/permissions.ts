@@ -82,16 +82,14 @@ export async function assignRole(
       .onConflictDoNothing()
       .returning();
     if (a)
-      await tx
-        .insert(s.auditEvent)
-        .values({
-          actorId: actor.user.id,
-          targetUserId: input.userId,
-          action: 'permission.granted',
-          resourceId: a.id,
-          editionId: a.editionId,
-          tournamentId: a.tournamentId,
-        });
+      await tx.insert(s.auditEvent).values({
+        actorId: actor.user.id,
+        targetUserId: input.userId,
+        action: 'permission.granted',
+        resourceId: a.id,
+        editionId: a.editionId,
+        tournamentId: a.tournamentId,
+      });
     return a;
   });
 }
@@ -115,16 +113,14 @@ export async function removeRole(actor: Principal, assignmentId: string) {
       if (roots.length <= 1) throw new AccessError('LAST_SUPERADMIN');
     }
     await tx.delete(s.roleAssignment).where(eq(s.roleAssignment.id, a.id));
-    await tx
-      .insert(s.auditEvent)
-      .values({
-        actorId: actor.user.id,
-        targetUserId: a.userId,
-        action: 'permission.revoked',
-        resourceId: a.id,
-        editionId: a.editionId,
-        tournamentId: a.tournamentId,
-      });
+    await tx.insert(s.auditEvent).values({
+      actorId: actor.user.id,
+      targetUserId: a.userId,
+      action: 'permission.revoked',
+      resourceId: a.id,
+      editionId: a.editionId,
+      tournamentId: a.tournamentId,
+    });
   });
 }
 export async function ensureTournamentRole(tournamentId: string) {

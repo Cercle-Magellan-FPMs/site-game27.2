@@ -2,6 +2,11 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { requireUser, AccessError } from '../../../server/auth/context';
 import { body, failure } from '../../../server/http';
+import {
+  mailSettings,
+  saveMailSettings,
+  testMailSettings,
+} from '../../../server/services/mail-settings';
 import { adminState, manageUser } from '../../../server/services/admin';
 import {
   assignRole,
@@ -16,6 +21,8 @@ export const GET: APIRoute = async ({ request, params, url }) => {
       .uuid()
       .optional()
       .parse(url.searchParams.get('editionId') || undefined);
+    if (params.action === 'mail-settings')
+      return Response.json(await mailSettings(p, z.uuid().parse(editionId)));
     if (params.action === 'state') {
       return Response.json(
         await adminState(
@@ -48,6 +55,15 @@ export const POST: APIRoute = async ({ request, params }) => {
     const input = await body(request);
     const p = await requireUser(request.headers);
     switch (params.action) {
+      case 'mail-settings':
+        await saveMailSettings(p, input);
+        break;
+      case 'mail-test':
+        await testMailSettings(
+          p,
+          z.object({ editionId: z.uuid() }).strict().parse(input).editionId,
+        );
+        break;
       case 'query': {
         const d = z
           .object({

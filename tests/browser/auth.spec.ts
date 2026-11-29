@@ -86,6 +86,13 @@ for (const language of ['fr', 'en'])
     await page.locator('[data-admin-search] [name=q]').fill(email);
     await page.locator('[data-admin-search] button').click();
     await expect(page.locator('[data-users]')).toContainText(email);
+    await page.goto(`/${language}/admin/mail/`);
+    await expect(page.locator('[name=accountEmail]')).toBeVisible();
+    await expect(page.locator('[name=appPassword]')).toHaveValue('');
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
     await page.goto(`/${language}/account/sessions/`);
     await expect(page.locator('.info-card')).not.toHaveCount(0);
     await page.goto(`/${language}/account/`);

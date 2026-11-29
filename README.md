@@ -2,7 +2,7 @@
 
 Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN et phase 2 : comptes, profils, sessions, MFA et RBAC par UUID d’édition/tournoi. Aucun SSO externe.
 
-Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Mailpit capture encore les emails : le comité doit aider à la vérification tant qu’un SMTP d’envoi n’est pas configuré. Inscriptions au GAME, équipes et paiements ne sont pas implémentés.
+Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Les membres `comitee` peuvent configurer Gmail depuis le panel de leur édition ; le superadministrateur conserve cet accès. L’envoi attend cette configuration. Inscriptions au GAME, équipes et paiements ne sont pas implémentés.
 
 ## Installation
 
@@ -15,7 +15,7 @@ npm run dev
 
 Sans `DATABASE_URL`, le site public reste consultable et les comptes sont indisponibles. Pour le backend, configurer les variables privées décrites dans `.env.example`. Exporter l’environnement dans le terminal ou utiliser `node --env-file=.env ...` ; ne pas commiter `.env`.
 
-PostgreSQL doit disposer d’un compte `game_migrate` propriétaire du schéma et d’un compte d’exécution non-superutilisateur `game_dev`. En local, `docker compose --profile backend up database mail` initialise ces rôles à partir de mots de passe locaux privés, avec un volume PG18 au bon emplacement. Utiliser `DATABASE_URL` avec le DNS `database` depuis le conteneur web, et le SMTP local `mail:1025` ; Mailpit est consultable sur localhost:8025. Ne pas utiliser ce Compose sur Dokploy.
+PostgreSQL doit disposer d’un compte `game_migrate` propriétaire du schéma et d’un compte d’exécution non-superutilisateur `game_dev`. En local, `docker compose --profile backend up database` initialise ces rôles à partir de mots de passe locaux privés, avec un volume PG18 au bon emplacement. Utiliser `DATABASE_URL` avec le DNS `database` depuis le conteneur web. Configurer une clé privée `SMTP_SETTINGS_SECRET` de 32 caractères minimum pour chiffrer les identifiants Gmail du panel. Ne pas utiliser ce Compose sur Dokploy.
 
 ## Schéma et développement
 
@@ -52,7 +52,7 @@ La restauration chiffrée de test exige age et les clients PostgreSQL 18 (`PG_BI
 - `/health` : processus ; `/ready` : connexion DB, migration présente et SMTP joignable.
 - `/{fr|en}/account/` : compte, profil et sécurité.
 - `/{fr|en}/admin/` : utilisateurs, rôles et audit ; MFA effective requise.
-- Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true` pour la bêta ouverte. Les valeurs par défaut de `.env.example` ferment les créations de comptes. `SMTP_DELIVERY_MODE=capture` signale l’absence d’envoi réel.
+- Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true` pour la bêta ouverte. Les valeurs par défaut de `.env.example` ferment les créations de comptes. Gmail se configure dans `/{lang}/admin/mail/`. Aucun Mailpit n’est requis ; sans SMTP configuré, `/ready` reste à 503 et l’interface précise cette attente.
 - Première attribution superadmin : uniquement via CLI, compte vérifié, secret éphémère à usage unique et MFA obligatoire.
 
 Lire [authentification](docs/authentication.md), [sécurité](docs/security.md), [sauvegardes/restauration](docs/backup-restore.md), [déploiement](docs/deployment.md), [architecture](docs/architecture.md), [permissions](docs/permissions.md) et [questions ouvertes](docs/open-questions.md).
