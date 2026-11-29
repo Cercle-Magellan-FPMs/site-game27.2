@@ -1,0 +1,26 @@
+services:
+  web:
+    image: node:26-bookworm-slim
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev"
+    ports:
+      - '127.0.0.1:4321:4321'
+    volumes:
+      - .:/app
+      - dependencies:/app/node_modules
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4321
+  database:
+    image: postgres:18-bookworm
+    profiles: [backend]
+    environment:
+      POSTGRES_DB: game_local
+      POSTGRES_USER: game_local
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - database:/var/lib/postgresql
+    # No host port: database stays on the Compose network.
+volumes:
+  dependencies:
+  database:

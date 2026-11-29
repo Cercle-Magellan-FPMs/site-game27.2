@@ -1,0 +1,123 @@
+---
+import '../styles/global.css';
+import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/800.css';
+import '@fontsource/space-mono/400.css';
+import '@fontsource/press-start-2p/400.css';
+import { ui, t, type Language } from '../lib/i18n';
+interface Props {
+  lang: Language;
+  title: string;
+  demo?: boolean;
+}
+const { lang, title, demo = false } = Astro.props;
+const copy = ui[lang];
+const other = lang === 'fr' ? 'en' : 'fr';
+const alternate = Astro.url.pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${other}`);
+const nav = [
+  ['', copy.home],
+  ['tournois/', copy.tournaments],
+  ['programme/', copy.schedule],
+  ['infos/', copy.practical],
+];
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · GAME 27</title>
+    <meta
+      name="description"
+      content={t(
+        lang,
+        'La LAN party du Cercle Magellan : du 5 au 7 mars 2027 à Mons. Jeux, tournois et rencontres.',
+        'Cercle Magellan’s LAN party: 5–7 March 2027 in Mons. Games, tournaments and community.',
+      )}
+    />
+    <meta name="theme-color" content="#00040B" />
+    <link rel="icon" href="/images/game-logo.svg" type="image/svg+xml" />
+    <link rel="alternate" hreflang={other} href={alternate} />
+    {demo && <meta name="robots" content="noindex,nofollow" />}
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      {copy.skip}
+    </a>
+    <header class="header">
+      <a class="brand" href={`/${lang}/`} aria-label="GAME 27">
+        <img src="/images/game-logo.svg" alt="GAME 27" width="82" height="72" />
+      </a>
+      <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
+        {copy.menu}
+      </button>
+      <nav id="main-nav" aria-label={t(lang, 'Navigation principale', 'Main navigation')}>
+        {nav.map(([slug, label]) => (
+          <a
+            href={`/${lang}/${slug}`}
+            aria-current={Astro.url.pathname === `/${lang}/${slug}` ? 'page' : undefined}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+      <div class="header-actions">
+        <a class="language" data-language={other} href={alternate} lang={other}>
+          {other.toUpperCase()}
+        </a>
+        <a class="button small outline" href={`/${lang}/participation/`}>
+          {t(lang, 'Participer', 'Participate')}
+        </a>
+      </div>
+    </header>
+    {demo && <div class="demo-banner">{copy.demo}</div>}
+    <main id="main">
+      <slot />
+    </main>
+    <footer>
+      <div class="footer-top">
+        <a class="footer-brand" href={`/${lang}/`}>
+          GAME<span>27</span>
+          <small>BY CERCLE MAGELLAN</small>
+        </a>
+        <p>
+          {t(
+            lang,
+            'Des jeux. Des rencontres. Un week-end ensemble.',
+            'Games. New friends. A weekend together.',
+          )}
+          <br />
+          <span class="muted">Mons · 05—07.03.2027</span>
+        </p>
+        <a class="text-link" href="https://discord.gg/mDAS3zDqFe">
+          Discord
+        </a>
+      </div>
+      <div class="footer-links">
+        {[
+          ['a-propos', t(lang, 'Le GAME & Magellan', 'GAME & Magellan')],
+          ['activites', copy.activities],
+          ['partenaires', t(lang, 'Partenaires', 'Partners')],
+          ['faq', 'FAQ'],
+          ['reglements', t(lang, 'Règlements', 'Rules')],
+          ['archives', copy.archives],
+          ['galerie', t(lang, 'Galerie', 'Gallery')],
+          ['resultats', t(lang, 'Résultats', 'Results')],
+          ['contact', copy.contact],
+          ['confidentialite', t(lang, 'Confidentialité', 'Privacy')],
+        ].map(([slug, label]) => (
+          <a href={`/${lang}/${slug}/`}>{label}</a>
+        ))}
+      </div>
+      <div class="footer-bottom">
+        <span>© {new Date().getFullYear()} Cercle Magellan</span>
+        <a href={`/${lang}/maquettes/participant/`}>
+          {t(lang, 'Explorer les maquettes', 'Explore mockups')}
+        </a>
+      </div>
+    </footer>
+    <script is:inline type="module" src="/scripts/site.js"></script>
+  </body>
+</html>

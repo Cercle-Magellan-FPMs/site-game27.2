@@ -1,0 +1,36 @@
+---
+import type { Language } from '../lib/i18n';
+import { t } from '../lib/i18n';
+import type { Tournament } from '../content/editions';
+const {
+  lang,
+  items,
+  editionSlug = 'game-27',
+} = Astro.props as { lang: Language; items: Tournament[]; editionSlug?: string };
+---
+
+<div class="tournament-grid">
+  {items.map((item, i) => (
+    <a
+      class={`tournament-card game-${i}`}
+      href={`/${lang}/editions/${editionSlug}/tournois/${item.slug}/`}
+    >
+      <div class="game-art" aria-hidden="true">
+        <span>{['LoL', 'SMASH', 'CS'][i]}</span>
+        <i></i>
+      </div>
+      <div class="card-body">
+        <span class="eyebrow">
+          {item.confirmed
+            ? item.format[lang]
+            : t(lang, 'En attente de confirmation', 'Awaiting confirmation')}
+        </span>
+        <h3>{item.name}</h3>
+        <p>{item.description[lang]}</p>
+        <span class="card-link">
+          {t(lang, 'Voir le tournoi', 'Tournament details')} <span aria-hidden="true">+</span>
+        </span>
+      </div>
+    </a>
+  ))}
+</div>

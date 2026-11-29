@@ -1,0 +1,198 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TournamentCards from '../../components/TournamentCards.astro';
+import { isLanguage, t, ui } from '../../lib/i18n';
+import { getPage } from '../../content/pages';
+import { contentRepository } from '../../lib/content-repository';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const section = Astro.params.section!;
+const special = ['tournois', 'archives', 'galerie', 'resultats', 'faq', 'design-system'];
+const page = getPage(section, lang);
+const titles: Record<string, string> = {
+  tournois: ui[lang].tournaments,
+  archives: ui[lang].archives,
+  galerie: t(lang, 'Galerie', 'Gallery'),
+  resultats: t(lang, 'Résultats', 'Results'),
+  faq: 'FAQ',
+  'design-system': 'Design system',
+};
+if (!page && !special.includes(section)) Astro.response.status = 404;
+const title = page?.title || titles[section] || t(lang, 'Page introuvable', 'Page not found');
+const edition = await contentRepository.getFeaturedEdition();
+const items = edition ? await contentRepository.listTournaments(edition.id) : [];
+const faqs = [
+  [
+    t(lang, 'Faut-il être étudiant pour venir ?', 'Do I have to be a student?'),
+    t(
+      lang,
+      'Non, le GAME est ouvert à tous, étudiants ou non. Les conditions détaillées de participation seront publiées après validation.',
+      'No, GAME welcomes students and non-students. Detailed participation conditions will be published after approval.',
+    ),
+  ],
+  [
+    t(lang, 'Dois-je participer à un tournoi ?', 'Do I have to enter a tournament?'),
+    t(
+      lang,
+      'Non. Le jeu libre, Minecraft et les consoles font aussi partie du GAME.',
+      'No. Free play, Minecraft and consoles are also part of GAME.',
+    ),
+  ],
+  [
+    t(lang, 'Faut-il apporter son matériel ?', 'Should I bring my equipment?'),
+    t(
+      lang,
+      'Oui, apportez votre matériel de jeu et de quoi dormir sur place. Les consignes détaillées sont à annoncer.',
+      'Yes, bring your gaming setup and what you need to sleep on site. Detailed instructions are to be announced.',
+    ),
+  ],
+  [
+    t(lang, 'Quel est le prix ?', 'How much does it cost?'),
+    t(
+      lang,
+      'Le tarif et les modalités de paiement sont à annoncer. Aucun paiement n’est disponible sur ce site.',
+      'The price and payment arrangements are to be announced. No payments are available on this website.',
+    ),
+  ],
+  [
+    t(lang, 'Comment s’inscrire ?', 'How do I register?'),
+    t(
+      lang,
+      'Les inscriptions de cette plateforme ne sont pas encore ouvertes. Les modalités seront annoncées ici et sur les canaux officiels.',
+      'Registration on this platform is not open yet. Details will be announced here and on the official channels.',
+    ),
+  ],
+];
+---
+
+<Layout lang={lang} title={title}>
+  <header class="page-header">
+    <p class="eyebrow">GAME 27 / {titles[section] || t(lang, 'INFORMATIONS', 'INFORMATION')}</p>
+    <h1>{title}</h1>
+    {page && <p class="intro">{page.intro}</p>}
+  </header>
+  <section class="page-content">
+    {page && (
+      <div class="info-grid">
+        {page.blocks.map((b) => (
+          <article class="info-card">
+            <h2>{b.title}</h2>
+            <p>{b.text}</p>
+          </article>
+        ))}
+      </div>
+    )}
+    {section === 'tournois' && (
+      <>
+        <p class="notice">
+          {ui[lang].soon}.{' '}
+          {t(
+            lang,
+            'Les règles, horaires et récompenses seront précisés sur chaque fiche.',
+            'Rules, times and prizes will be detailed on each tournament page.',
+          )}
+        </p>
+        <TournamentCards lang={lang} items={items} />
+      </>
+    )}
+    {['archives', 'galerie', 'resultats'].includes(section) && (
+      <div class="empty-state">
+        <p class="eyebrow">{t(lang, 'LES SOUVENIRS DU GAME', 'GAME MEMORIES')}</p>
+        <h2>
+          {t(
+            lang,
+            'La suite s’écrit aussi avec nos archives.',
+            'Our history is part of what comes next.',
+          )}
+        </h2>
+        <p>
+          {section === 'galerie'
+            ? t(
+                lang,
+                'Les photos seront ajoutées après vérification de leurs autorisations de publication.',
+                'Photos will be added after their publication permissions have been verified.',
+              )
+            : section === 'resultats'
+              ? t(
+                  lang,
+                  'Aucun résultat historique vérifié n’est encore publié sur cette plateforme.',
+                  'No verified historical results have been published on this platform yet.',
+                )
+              : t(
+                  lang,
+                  'Les anciennes éditions seront ajoutées lorsque leurs contenus auront été vérifiés.',
+                  'Past editions will be added once their content has been verified.',
+                )}
+        </p>
+        <a class="text-link" href={`/${lang}/editions/game-27/`}>
+          {t(lang, 'Découvrir le GAME 27', 'Discover GAME 27')}
+        </a>
+      </div>
+    )}
+    {section === 'faq' && (
+      <div class="prose">
+        {faqs.map(([q, a]) => (
+          <details>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
+    )}
+    {section === 'contact' && (
+      <div class="button-row" style="margin-top:2rem">
+        <a class="button" href="mailto:FPMs.Magellan@umons.ac.be">
+          {t(lang, 'Envoyer un email', 'Send an email')}
+        </a>
+        <a class="button outline" href="https://discord.gg/mDAS3zDqFe">
+          Discord
+        </a>
+      </div>
+    )}
+    {section === 'a-propos' && (
+      <p style="margin-top:2rem">
+        <a class="text-link" href="https://magellan.fpms.ac.be/">
+          {t(lang, 'Site du Cercle Magellan', 'Cercle Magellan website')}
+        </a>
+      </p>
+    )}
+    {section === 'design-system' && (
+      <>
+        <div class="design-swatches">
+          {['#42E1DD', '#52DFAE', '#1E3A8A', '#FF4959'].map((color) => (
+            <div
+              class="swatch"
+              style={`background:${color};${color === '#1E3A8A' ? 'color:white' : ''}`}
+            >
+              {color}
+            </div>
+          ))}
+        </div>
+        <div class="prose">
+          <h2>{t(lang, 'Typographie & composants', 'Typography & components')}</h2>
+          <p>Poppins · Space Mono · Press Start 2P</p>
+          <p class="eyebrow">
+            {t(lang, 'Titre secondaire monospace', 'Monospaced secondary heading')}
+          </p>
+          <p style="font-family:var(--font-retro)">GAME 27</p>
+          <div class="button-row">
+            <a class="button" href={`/${lang}/`}>
+              {ui[lang].home}
+            </a>
+            <a class="button outline" href={`/${lang}/tournois/`}>
+              {ui[lang].tournaments}
+            </a>
+          </div>
+          <p class="notice">
+            {t(lang, 'Message d’information accessible.', 'Accessible information message.')}
+          </p>
+        </div>
+      </>
+    )}
+    {!page && !special.includes(section) && (
+      <a class="button" href={`/${lang}/`}>
+        {ui[lang].home}
+      </a>
+    )}
+  </section>
+</Layout>

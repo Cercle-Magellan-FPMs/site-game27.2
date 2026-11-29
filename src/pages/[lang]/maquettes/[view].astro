@@ -1,0 +1,169 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { isLanguage, t, ui } from '../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const view = Astro.params.view!;
+const views = ['participant', 'equipe', 'inscription', 'administration'];
+if (!views.includes(view)) return Astro.redirect(`/${lang}/404/`);
+const names = [
+  t(lang, 'Mon espace', 'My space'),
+  t(lang, 'Mon équipe', 'My team'),
+  t(lang, 'Inscription', 'Registration'),
+  t(lang, 'Administration', 'Administration'),
+];
+const title = names[views.indexOf(view)];
+---
+
+<Layout lang={lang} title={title} demo>
+  <header class="page-header">
+    <p class="eyebrow">{t(lang, 'APERÇU DE LA FUTURE PLATEFORME', 'FUTURE PLATFORM PREVIEW')}</p>
+    <h1>{title}</h1>
+    <p class="intro">
+      {t(
+        lang,
+        'Toutes les données ci-dessous sont fictives. Aucun compte, inscription, invitation ou paiement n’est créé.',
+        'All data below is fictional. No account, registration, invitation or payment is created.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <nav class="demo-tabs" aria-label={t(lang, 'Maquettes', 'Mockups')}>
+      {views.map((v, i) => (
+        <a href={`/${lang}/maquettes/${v}/`} aria-current={view === v ? 'page' : undefined}>
+          {names[i]}
+        </a>
+      ))}
+    </nav>
+    {view === 'participant' && (
+      <div class="info-grid">
+        <article class="info-card">
+          <p class="eyebrow">{t(lang, 'PROFIL FICTIF', 'FICTIONAL PROFILE')}</p>
+          <h2>Player One</h2>
+          <p>{t(lang, 'Langue préférée : français', 'Preferred language: English')}</p>
+          <p>
+            {t(
+              lang,
+              'Aucune adresse email ni coordonnée personnelle n’est demandée dans cette maquette.',
+              'No email address or personal contact information is requested in this mockup.',
+            )}
+          </p>
+          <button class="button outline" disabled>
+            {t(lang, 'Modifier le profil · maquette', 'Edit profile · mockup')}
+          </button>
+        </article>
+        <article class="info-card">
+          <h2>GAME 27</h2>
+          <p>
+            {t(
+              lang,
+              'À venir : votre inscription à l’événement, vos tournois, vos équipes et vos notifications.',
+              'Coming later: your event registration, tournaments, teams and notifications.',
+            )}
+          </p>
+          <p class="notice">{ui[lang].demo}</p>
+        </article>
+      </div>
+    )}
+    {view === 'equipe' && (
+      <article class="info-card">
+        <p class="eyebrow">{t(lang, 'ÉQUIPE FICTIVE', 'FICTIONAL TEAM')}</p>
+        <h2>Pixel Crew</h2>
+        {['Player One', 'Player Two', 'Player Three'].map((name, i) => (
+          <div class="mock-row">
+            <strong>{name}</strong>
+            <span class="pill">
+              {i === 0
+                ? t(lang, 'Capitaine · exemple', 'Captain · example')
+                : t(lang, 'Membre · exemple', 'Member · example')}
+            </span>
+          </div>
+        ))}
+        <p class="notice">
+          {t(
+            lang,
+            'Dans la future plateforme, chaque membre devra accepter personnellement son invitation. Le transfert du capitaine sera atomique.',
+            'In the future platform, every member must personally accept their invitation. Captain transfers will be atomic.',
+          )}
+        </p>
+        <div class="button-row">
+          <button class="button" disabled>
+            {t(lang, 'Inviter · maquette', 'Invite · mockup')}
+          </button>
+          <button class="button outline" disabled>
+            {t(lang, 'Transférer le capitanat · maquette', 'Transfer captaincy · mockup')}
+          </button>
+        </div>
+      </article>
+    )}
+    {view === 'inscription' && (
+      <div class="info-grid">
+        <article class="info-card">
+          <h2>{t(lang, 'L’événement', 'The event')}</h2>
+          <p>
+            {t(
+              lang,
+              'Une inscription à une édition sera distincte de votre compte et de vos inscriptions aux tournois.',
+              'Registration for an edition will be separate from your account and tournament entries.',
+            )}
+          </p>
+          <button class="button" disabled>
+            {t(lang, 'S’inscrire · maquette', 'Register · mockup')}
+          </button>
+        </article>
+        <article class="info-card">
+          <h2>{t(lang, 'Les tournois', 'Tournaments')}</h2>
+          <p>
+            {t(
+              lang,
+              'La future interface présentera les conditions, la composition d’équipe et les champs spécifiques avant toute confirmation.',
+              'The future interface will show conditions, team rosters and specific fields before any confirmation.',
+            )}
+          </p>
+          <p class="notice">
+            {t(lang, 'Tarif et paiement : non configurés.', 'Price and payment: not configured.')}
+          </p>
+        </article>
+      </div>
+    )}
+    {view === 'administration' && (
+      <>
+        <p class="notice">
+          {t(
+            lang,
+            'Tableau de bord fictif. Les chiffres illustrent la présentation et ne décrivent pas les inscriptions réelles.',
+            'Fictional dashboard. These numbers illustrate the layout and do not represent actual registrations.',
+          )}
+        </p>
+        <div class="demo-stats">
+          {[
+            [t(lang, 'Inscriptions fictives', 'Fictional registrations'), '48'],
+            [t(lang, 'Équipes fictives', 'Fictional teams'), '8'],
+            [t(lang, 'Paiements fictifs', 'Fictional payments'), '0 €'],
+          ].map(([label, value]) => (
+            <div class="info-card">
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </div>
+        <article class="info-card">
+          <h2>{t(lang, 'Gestion de l’édition', 'Edition management')}</h2>
+          {[
+            t(lang, 'Informations & traductions', 'Information & translations'),
+            t(lang, 'Tournois & responsables', 'Tournaments & organisers'),
+            t(lang, 'Programme & contenus', 'Schedule & content'),
+            t(lang, 'Participants & check-in', 'Participants & check-in'),
+          ].map((label) => (
+            <div class="mock-row">
+              <span>{label}</span>
+              <button class="button small outline" disabled>
+                {t(lang, 'Gérer · maquette', 'Manage · mockup')}
+              </button>
+            </div>
+          ))}
+        </article>
+      </>
+    )}
+  </section>
+</Layout>

@@ -1,0 +1,34 @@
+name: Quality
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: docker build -t game:ci .
+      - name: Smoke test container
+        run: |
+          docker run -d --name game-ci -p 127.0.0.1:4322:4321 game:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4322/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs game-ci
+          exit 1
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: browser-test-results
+          path: test-results/
