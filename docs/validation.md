@@ -37,3 +37,9 @@ La CI exécute aussi une construction Docker et un smoke test du processus sans 
 ## SMTP configurable depuis le panel
 
 17 tests d’intégration couvrent désormais aussi la configuration Gmail par comité, son refus sans MFA ou hors édition, les DTO sans secrets, le chiffrement natif, l’audit minimal, le retrait immédiat de permissions, l’échec de connexion sans écrasement et le destinataire de test fixé au compte Google. Les connexions Google sont simulées dans ces tests, aucune configuration Gmail réelle n’est inventée. Playwright contrôle également la page SMTP FR/EN, son champ secret vide et son accessibilité.
+
+## Vérification automatique — 30 novembre 2026
+
+Typage : 62 fichiers, aucun diagnostic ; 8 tests unitaires, 17 tests d’intégration PostgreSQL et 18 scénarios Playwright réussis. Les parcours FR/EN desktop/mobile vérifient le lien sans clic supplémentaire, sur ouverture initiale et navigation vers le fragment dans un onglet existant. Le rejeu est refusé et son erreur traduite ; le jeton est retiré de l’URL avant le POST. Les protections serveur d’expiration, d’usage unique et d’origine restent identiques.
+
+Avant la correction, le contrôle de GAME dev donne /health=200 et /ready=200, avec Gmail configuré depuis le panel. Aucun email réel supplémentaire n’a été envoyé pour ces tests automatisés, qui utilisent leur SMTP local isolé.

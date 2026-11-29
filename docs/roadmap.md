@@ -34,7 +34,7 @@ Staging, accessibilité et tests responsive, tests de charge/concurrence, revue 
 
 ## État après phase 2
 
-Comptes Better Auth, profils facultatifs, emails FR/EN capturés par Mailpit, sessions, MFA par session, permissions UUID, panel utilisateurs/permissions/audit, bootstrap et récupération CLI sont implémentés. PostgreSQL 18 et Mailpit sont dédiés à Site GAME dev. Le staging reste fermé aux données réelles.
+Comptes Better Auth, profils facultatifs, emails FR/EN, sessions, MFA par session, permissions UUID, panel utilisateurs/permissions/audit, bootstrap et récupération CLI sont implémentés. PostgreSQL 18 est dédié à Site GAME dev. À la demande du porteur du projet, la bêta accepte toutes les adresses sans invitation ni liste ; chaque compte public reçoit seulement user et doit vérifier son email. Le lien de vérification valide automatiquement le compte à son ouverture. Gmail est configurable par le comité dans le périmètre de ses éditions ; Mailpit est arrêté. Gmail a été configuré depuis le panel ; le contrôle du 30 novembre 2026 confirme la connexion SMTP via /ready à 200. La réception finale en boîte reste à contrôler lors de la recette métier.
 
 La capacité de sauvegarde chiffrée et une restauration réelle de test sont livrées. La planification et le stockage indépendant sont reportés, conformément à la décision du porteur du projet. Ne pas présenter les sauvegardes hors site comme opérationnelles.
 

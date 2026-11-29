@@ -35,7 +35,6 @@ for (const language of ['fr', 'en'])
     expect(!!mail).toBe(true);
     const link = mail.text.match(/http[^\s]+/)[0];
     await page.goto(link);
-    await page.locator('[data-kind=confirm-email] button').click();
     await expect(page).toHaveURL(new RegExp(`/${language}/account/login/`));
     await page.locator('[name=email]').fill(email);
     await page.locator('[name=password]').fill(password);
@@ -100,4 +99,45 @@ for (const language of ['fr', 'en'])
     await expect(page).toHaveURL(new RegExp(`/${language}/account/login/`));
     const denied = await page.request.get(base + '/api/admin/state');
     expect(denied.status()).toBe(401);
+  });
+
+for (const language of ['fr', 'en'])
+  test(`${language}: email links verify automatically on fresh navigation and reject replay`, async ({
+    page,
+    request,
+  }) => {
+    test.skip(!process.env.TEST_DATABASE_URL, 'Requires isolated backend fixture');
+    const email = 'autoverify-' + randomUUID() + '@example.invalid';
+    const created = await request.post(base + '/api/auth/sign-up/email', {
+      headers: { origin: base },
+      data: {
+        email,
+        password,
+        confirmPassword: password,
+        name: 'Fictional Player',
+        firstName: 'Fictional',
+        lastName: 'Player',
+        language,
+      },
+    });
+    expect(created.status()).toBe(200);
+    const mails = await (await request.get('http://127.0.0.1:18026/messages')).json();
+    const link = mails
+      .find((mail: { to: string }) => mail.to.includes(email))
+      .text.match(/http[^\s]+/)[0];
+    const confirmation = page.waitForResponse(
+      (r) => r.url().endsWith('/api/auth/confirm-email') && r.request().method() === 'POST',
+    );
+    await page.goto(link);
+    expect((await confirmation).status()).toBe(200);
+    await expect(page).toHaveURL(new RegExp(`/${language}/account/login/$`));
+    const replay = page.waitForResponse((r) => r.url().endsWith('/api/auth/confirm-email'));
+    await page.goto(link);
+    expect((await replay).status()).toBe(400);
+    await expect(page.locator('[data-kind=confirm-email] [data-feedback]')).toHaveText(
+      language === 'fr'
+        ? 'Ce lien est invalide, expiré ou déjà utilisé. Demandez un nouveau lien.'
+        : 'This link is invalid, expired or already used. Request a new link.',
+    );
+    expect(new URL(page.url()).hash).toBe('');
   });

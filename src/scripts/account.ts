@@ -7,6 +7,10 @@ export const messages: Record<string, string> = {
     'Gmail connection failed. Check the email address and app password.',
   ),
   SMTP_NOT_CONFIGURED: text('Configurez Gmail avant le test.', 'Configure Gmail before testing.'),
+  INVALID_TOKEN: text(
+    'Ce lien est invalide, expiré ou déjà utilisé. Demandez un nouveau lien.',
+    'This link is invalid, expired or already used. Request a new link.',
+  ),
   INVALID_INPUT: text('Vérifiez les champs du formulaire.', 'Check the form fields.'),
   INVALID_PHONE: text('Numéro de téléphone invalide.', 'Invalid phone number.'),
   INVALID_CREDENTIALS: text(
@@ -57,6 +61,7 @@ export const genericError = () =>
     'The request could not be completed. Check the information and try again.',
   );
 let fragmentToken: string | null = null;
+const automaticallySubmittedTokens = new Set<string>();
 function readPrivateLink() {
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (fragment.has('token')) {
@@ -65,9 +70,18 @@ function readPrivateLink() {
     if (confirmation) confirmation.hidden = false;
   }
   if (fragment.has('token')) history.replaceState(null, '', location.pathname);
+  const confirmation = document.querySelector<HTMLFormElement>('[data-kind=confirm-email]');
+  if (
+    fragment.has('token') &&
+    fragmentToken &&
+    confirmation &&
+    !automaticallySubmittedTokens.has(fragmentToken)
+  ) {
+    automaticallySubmittedTokens.add(fragmentToken);
+    confirmation.requestSubmit();
+  }
 }
-readPrivateLink();
-window.addEventListener('hashchange', readPrivateLink);
+
 for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -78,6 +92,8 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
     try {
       const data = Object.fromEntries(new FormData(form));
       const kind = form.dataset.kind;
+      if (kind === 'confirm-email')
+        feedback.textContent = text('Vérification en cours…', 'Verifying your email…');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (data.confirmPassword && data.confirmPassword !== (data.password || data.newPassword))
         throw new Error(text('Les mots de passe ne correspondent pas.', 'Passwords do not match.'));
@@ -147,3 +163,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
       button.disabled = false;
     }
   });
+
+// Register submit handlers before consuming a link, including same-page hash navigation.
+readPrivateLink();
+window.addEventListener('hashchange', readPrivateLink);
