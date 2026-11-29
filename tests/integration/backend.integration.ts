@@ -408,6 +408,7 @@ describe('MFA and scoped authorisation services and HTTP routes', () => {
     await older.call('sign-in/email', { email: a.email, password });
     await enableMfa(a.c);
     expect((await older.call('two-factor/enable', { password })).status).toBe(403);
+    expect((await older.call('two-factor/get-totp-uri', { password })).status).toBe(404);
     expect((await older.account('request-deletion', { confirm: true })).status).toBe(403);
   });
 

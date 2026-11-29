@@ -14,7 +14,6 @@ const allowed = new Set([
   'change-email',
   'two-factor/enable',
   'two-factor/disable',
-  'two-factor/get-totp-uri',
   'two-factor/verify-totp',
   'two-factor/verify-backup-code',
   'two-factor/generate-backup-codes',
