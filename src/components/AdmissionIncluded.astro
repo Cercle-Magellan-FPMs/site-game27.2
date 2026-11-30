@@ -1,0 +1,40 @@
+---
+import { and, eq, isNull } from 'drizzle-orm';
+import { getDb } from '../server/db';
+import { cmsResource } from '../server/db/schema';
+import { tournamentInput, editionInput } from '../server/cms/model';
+import { t, type Language } from '../lib/i18n';
+const { lang, tournamentId } = Astro.props as { lang: Language; tournamentId: string };
+const [r] = await getDb()
+  .select({ published: cmsResource.published, editionId: cmsResource.editionId })
+  .from(cmsResource)
+  .where(
+    and(
+      eq(cmsResource.id, tournamentId),
+      eq(cmsResource.state, 'published'),
+      isNull(cmsResource.deletedAt),
+    ),
+  );
+const d = r?.published ? tournamentInput.parse(r.published) : null;
+let currency = 'EUR';
+if (r) {
+  const [edition] = await getDb()
+    .select({ published: cmsResource.published })
+    .from(cmsResource)
+    .where(eq(cmsResource.id, r.editionId));
+  if (edition?.published) currency = editionInput.parse(edition.published).currency;
+}
+const included =
+  d?.feeApproved &&
+  d.proposedFeeCents !== null &&
+  (d.proposedFeeCents > 0 || d.freeAdmissionIncluded);
+---
+
+{d && (
+  <p>
+    {d.feeApproved && d.proposedFeeCents !== null
+      ? `${t(lang, 'Tarif', 'Price')} : ${new Intl.NumberFormat(lang, { style: 'currency', currency }).format(d.proposedFeeCents / 100)} · ${d.feeMode === 'team' ? t(lang, 'par équipe, réparti entre titulaires', 'per team, shared among starters') : t(lang, 'par joueur', 'per player')}`
+      : t(lang, 'Tarif à confirmer', 'Price to be confirmed')}
+  </p>
+)}
+{included && <p class="notice">{t(lang, 'Entrée au GAME incluse', 'GAME admission included')}</p>}

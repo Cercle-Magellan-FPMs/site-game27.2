@@ -22,6 +22,7 @@ export async function adminState(
   } = {},
 ) {
   await authorize(actor, 'admin.read', { editionId });
+  await authorize(actor, 'users.read', { editionId });
   const page = (n?: number) => (Number.isInteger(n) && n! > 0 && n! <= 100000 ? n! : 1);
   const db = getDb();
   const rights = await effectivePermissions(actor.user.id);
@@ -49,9 +50,12 @@ export async function adminState(
     .where(
       global
         ? undefined
-        : inArray(
-            s.roleDefinition.tournamentId,
-            tournaments.map((t) => t.id),
+        : or(
+            inArray(
+              s.roleDefinition.tournamentId,
+              tournaments.map((t) => t.id),
+            ),
+            inArray(s.roleDefinition.name, ['treasurer', 'check-in']),
           ),
     );
   let users: {

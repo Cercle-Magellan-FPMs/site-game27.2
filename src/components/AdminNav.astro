@@ -52,6 +52,13 @@ const links = [
     t(lang, 'Inscriptions aux tournois', 'Tournament entries'),
     'entry.manage',
   ],
+  ['operations/finance/', t(lang, 'Finances', 'Finance'), 'finance.read'],
+  ['operations/checkin/', t(lang, 'Accueil et check-in', 'Admission and check-in'), 'checkin.read'],
+  [
+    'operations/statistics/',
+    t(lang, 'Statistiques opérationnelles', 'Operational statistics'),
+    'operations.read',
+  ],
   ['mail/', t(lang, 'Emails', 'Emails'), 'mail.manage'],
 ];
 ---
@@ -88,8 +95,8 @@ const links = [
     <p class="muted">
       {t(
         lang,
-        'Paiements, billets et check-in : prochaines phases.',
-        'Payments, tickets and check-in: future phases.',
+        'Finances, billets et accueil : activations contrôlées par édition.',
+        'Finance, tickets and admission: controlled activation per edition.',
       )}
     </p>
   </aside>

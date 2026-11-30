@@ -16,6 +16,20 @@ const editionId = global
   : rights.find((r) => r.scope === 'edition' && r.editionId === requested)?.editionId ||
     rights.find((r) => r.scope === 'edition')?.editionId ||
     undefined;
+if (
+  !global &&
+  !rights.some(
+    (r) => r.permission === 'users.read' && (r.scope === 'platform' || r.editionId === editionId),
+  )
+) {
+  const target =
+    rights.find((r) => r.permission === 'finance.read') ||
+    rights.find((r) => r.permission === 'checkin.read');
+  if (target)
+    return Astro.redirect(
+      `/${lang}/admin/operations/${target.permission === 'finance.read' ? 'finance' : 'checkin'}/?editionId=${target.editionId}`,
+    );
+}
 const tournamentScope = rights.find((r) => r.scope === 'tournament');
 const pageNumber = (key: string) =>
   Math.max(1, Math.min(100000, Number.parseInt(Astro.url.searchParams.get(key) || '1', 10) || 1));
@@ -56,8 +70,8 @@ try {
     <p>
       {t(
         lang,
-        'Gestion des contenus, comptes et autorisations. Les inscriptions événementielles restent soumises aux verrous d’activation. Paiements : prochaine phase.',
-        'Content, account and permission management. Event registration remains subject to activation gates. Payments: a future phase.',
+        'Gestion des contenus, comptes et autorisations. Les inscriptions événementielles restent soumises aux verrous d’activation. Finances et accueil : activations distinctes.',
+        'Content, account and permission management. Event registration remains subject to activation gates. Finance and admission have separate activation gates.',
       )}
     </p>
   </header>
@@ -247,7 +261,13 @@ try {
             {t(lang, 'Rôle', 'Role')}
             <select name="roleId" required>
               {state.roles
-                .filter((r) => r.administrative && (state.global || r.scope === 'tournament'))
+                .filter(
+                  (r) =>
+                    r.administrative &&
+                    (state.global ||
+                      r.scope === 'tournament' ||
+                      ['treasurer', 'check-in'].includes(r.name)),
+                )
                 .map((r) => (
                   <option value={r.id} data-scope={r.scope} data-tournament={r.tournamentId || ''}>
                     {r.name}
@@ -304,7 +324,11 @@ try {
                     {a.tournamentId || a.editionId || t(lang, 'Plateforme', 'Platform')}
                   </td>
                   <td>
-                    {(state.global || a.scope === 'tournament') && (
+                    {(state.global ||
+                      a.scope === 'tournament' ||
+                      state.roles.some(
+                        (r) => r.id === a.roleId && ['treasurer', 'check-in'].includes(r.name),
+                      )) && (
                       <button class="button small outline" data-remove-assignment={a.id}>
                         {t(lang, 'Retirer', 'Remove')}
                       </button>

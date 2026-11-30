@@ -1132,3 +1132,77 @@ input[type='hidden'] {
   padding: 0.5rem;
   margin-bottom: 0.5rem;
 }
+.finance-card {
+  margin-block: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.finance-card img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: white;
+  margin-block: 1rem;
+}
+[data-finance-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+}
+[data-finance-toolbar] label {
+  display: grid;
+  gap: 0.5rem;
+}
+[data-finance] label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+[data-finance] input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+@media print {
+  .site-header,
+  .site-footer,
+  .admin-navigation,
+  [data-finance-toolbar],
+  [data-finance] button,
+  [data-finance] form {
+    display: none !important;
+  }
+  [data-finance] img {
+    max-width: 256px;
+  }
+  .finance-card {
+    break-inside: avoid;
+    background: white;
+    color: black;
+    border: 1px solid black;
+  }
+}
+[data-finance] label {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+[data-finance] input:not([type='checkbox']),
+[data-finance] select,
+[data-finance] textarea {
+  min-height: 44px;
+  width: 100%;
+  max-width: 100%;
+  padding: 0.75rem;
+  background: #0b1423;
+  border: 1px solid #64748b;
+  border-radius: 2px;
+  color: #fff4da;
+}
+[data-finance] label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+.finance-card > button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}

@@ -875,6 +875,24 @@ export async function entryDetail(actor: Principal, id: string) {
     if (error instanceof AccessError) writable = false;
     else throw error;
   }
+  const financialIndicators: Record<string, boolean> = {};
+  if (owner) {
+    const { balance } = await import('../finance/service');
+    for (const player of players) {
+      const [order] = await tx
+        .select()
+        .from(s.financialOrder)
+        .where(
+          and(
+            eq(s.financialOrder.editionId, e.editionId),
+            eq(s.financialOrder.userId, player.userId),
+          ),
+        );
+      const b = order ? await balance(tx, order.id) : null;
+      financialIndicators[player.userId] =
+        !!b && b.order.pricingComplete && b.order.exceptionState === 'none' && b.balanceCents === 0;
+    }
+  }
   return {
     entry: e,
     replacementConditions: config.data.replacementConditions,
@@ -885,6 +903,7 @@ export async function entryDetail(actor: Principal, id: string) {
       needsConfirmation:
         !p.confirmedAt || p.regulationHash !== regulationHash('tournament', config.data),
     })),
+    financialIndicators,
     writable,
     rosterLocked: rosterLocked(config.data),
     ownRulesCurrent: selected?.regulationHash === regulationHash('tournament', config.data),

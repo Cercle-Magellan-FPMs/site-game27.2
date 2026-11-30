@@ -397,9 +397,38 @@ export async function saveResource(
     )
       await authorize(actor, 'edition.finance', { editionId: row.editionId });
   }
+  if (row.kind === 'edition' && row.draft.currency !== data.currency) {
+    const [order] = await getDb()
+      .select({ id: s.financialOrder.id })
+      .from(s.financialOrder)
+      .where(eq(s.financialOrder.editionId, row.editionId))
+      .limit(1);
+    if (order) throw new AccessError('CURRENCY_FROZEN', 409);
+  }
   if (row.kind === 'tournament') {
-    const changed = row.draft.proposedFeeCents !== data.proposedFeeCents;
-    if (data.feeApproved && (!row.draft.feeApproved || changed))
+    const changed = [
+      'proposedFeeCents',
+      'feeMode',
+      'substituteFeeCents',
+      'freeAdmissionIncluded',
+      'paymentTerms',
+    ].some((k) =>
+      k === 'paymentTerms'
+        ? ['fr', 'en'].some(
+            (lang) =>
+              ((row.draft.paymentTerms as any)?.[lang] || '') !==
+              ((data.paymentTerms as any)?.[lang] || ''),
+          )
+        : (row.draft[k] ??
+            (k === 'feeMode' ? 'player' : k === 'freeAdmissionIncluded' ? false : null)) !==
+          data[k],
+    );
+    // A proposal always clears approval; only a separate, unchanged proposal may be approved.
+    if (changed) {
+      if (data.feeApproved && !row.draft.feeApproved)
+        await authorize(actor, 'edition.finance', { editionId: row.editionId });
+      data.feeApproved = false;
+    } else if (data.feeApproved && !row.draft.feeApproved)
       await authorize(actor, 'edition.finance', { editionId: row.editionId });
     if (data.registrationEnabled !== (row.draft.registrationEnabled ?? false))
       await authorize(actor, 'edition.manage', { editionId: row.editionId });
@@ -718,6 +747,9 @@ export async function duplicateEdition(
               registrationClose: null,
               rosterDeadline: null,
               proposedFeeCents: null,
+              substituteFeeCents: null,
+              freeAdmissionIncluded: false,
+              paymentTerms: { fr: '', en: '' },
               feeApproved: false,
               incompatibleTournamentIds: [],
               rewards: { fr: '', en: '' },

@@ -64,6 +64,41 @@
       "when": 1796034621209,
       "tag": "0008_unknown_lord_tyger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796050854047,
+      "tag": "0009_gorgeous_supreme_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796051118749,
+      "tag": "0010_financial_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796051557498,
+      "tag": "0011_nasty_wendigo",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796051862671,
+      "tag": "0012_good_doctor_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796052716460,
+      "tag": "0013_spicy_sersi",
+      "breakpoints": true
     }
   ]
 }

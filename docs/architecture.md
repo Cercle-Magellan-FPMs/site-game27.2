@@ -30,3 +30,7 @@ Migrations opérateur séparées, jamais au démarrage web ; comptes runtime/mig
 ## Phase 4 — services de participation
 
 `src/server/participation` sépare événements, équipes, inscriptions, cycle de vie, lecture, administration et notifications. Les API `/api/participation/*` appliquent sessions, origines, Zod, quotas de requêtes et permissions ; les services réappliquent les contrôles métier et transactions. Le CMS reste l’unique configuration éditoriale. Un verrou PostgreSQL par édition sérialise les mutations qui affectent capacité/compatibilité, y compris depuis le CMS. Aucune transaction ne dépend d’un appel SMTP. PostgreSQL sert aussi d’outbox, sans Redis ni nouveau service ; traitement intégré au SSR et commande opérateur. Voir registrations.md, teams.md, tournament-registrations.md et notifications.md.
+
+## Phase 5 — registre financier et accueil
+
+`src/server/finance` sépare modèle/validation, services de registre, lecture/statistiques, billetterie et interface de futur prestataire. Le verrou PostgreSQL d’édition existant couvre inscriptions, CMS et finances ; reconcileEdition met à jour les obligations dans la transaction de participation, sans appel SMTP/bancaire. Prix généraux et propositions tournoi restent dans le CMS ; PaymentConfiguration ne contient que modalités, coordonnées organisationnelles et activations. Les commandes, transactions, billets et présences sont indépendants. L’outbox existante reçoit les notifications, worker toujours désactivé à la livraison. ZXing local côté navigateur ; aucune nouvelle infrastructure.

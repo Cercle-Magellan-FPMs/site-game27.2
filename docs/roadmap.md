@@ -87,3 +87,7 @@ Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont 
 - Valider les modalités de restauration, les moyens de paiement, le stock et les responsabilités.
 - Récupérer les plans de l’infrastructure et définir les zones à représenter.
 - Recette FR/EN, mobile/desktop, sécurité, accessibilité, sauvegarde et non-régression avant déploiement sur GAME dev ; aucune mise en production implicite.
+
+## État phase 5
+
+Registre financier manuel, entrée incluse dans les tournois payants, tarifs figés, affectations/remboursements/compensations, QR EPC, rôles trésorerie/accueil, billets uniques et check-in explicite sont implémentés, sous verrous fermés. Aucun prestataire ou virement automatique. Voir phase-5-report.md et guides métier. Étape suivante : recette comité/trésorerie/accueil, validation légale/financière/conservation, sauvegarde indépendante, supervision et phase 6 de mise en service ; aucune ouverture ou promotion en production automatique.

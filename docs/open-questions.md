@@ -62,3 +62,9 @@ Décision du porteur : pas encore de destination indépendante de sauvegarde ; p
 - Comité : publier les informations et choisir les activations par édition/tournoi après validation, rôles avec MFA et passation. Aucune activation automatique par dates ou duplication.
 - Responsables : formulaire publié, effectifs, calendrier/verrouillage, validation, attente, règles/éligibilité, incompatibilités et cas d’exception. Les paramètres financiers généraux restent au comité.
 - Exploitant : ouvrir séparément les trois drapeaux événementiels après revue ; ne pas modifier l’ouverture existante des comptes. Les données réelles d’inscription demeurent désactivées dans cette livraison.
+
+## Après phase 5 — à décider avant ouverture
+
+Tarifs officiels, prix des remplaçants, mode par joueur/par équipe et partage entre titulaires ; validation comité de chaque proposition. Bénéficiaire/IBAN/BIC réels vérifiés, méthodes/délais, partiels/collectifs, limites de remises/gratuités, conditions d’annulation et remboursement, tardifs, émission sur place, conditions d’accès et retours. Aucun exemple n’est importé comme tarif officiel. Qualifications fiscales des reçus, conservation des données financières/présence, politique de confidentialité et responsabilités doivent être validées.
+
+Restent à préparer : sauvegarde indépendante et supervision, recette physique Android/iOS, procédure de secours et formation trésorerie/accueil avec MFA. Prestataire en ligne et intégration bancaire non choisis/non activés. Seule une décision ultérieure de mise en service ouvre séparément paiements, billetterie, check-in, inscriptions et notifications ; cette livraison ne le fait pas.

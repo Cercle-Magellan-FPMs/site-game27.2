@@ -63,7 +63,9 @@ export async function assignRole(
   const [target] = await db.select().from(s.user).where(eq(s.user.id, input.userId));
   if (!target || target.disabledAt || !target.emailVerified)
     throw new AccessError('INVALID_USER', 400);
-  if (role.scope !== 'tournament') await authorize(actor, 'users.manage');
+  if (['treasurer', 'check-in'].includes(role.name))
+    await authorize(actor, 'roles.manage', { editionId: input.editionId });
+  else if (role.scope !== 'tournament') await authorize(actor, 'users.manage');
   else await authorize(actor, 'roles.manage', { editionId: input.editionId });
   if (
     (role.scope === 'edition' && !input.editionId) ||
@@ -111,7 +113,10 @@ export async function removeRole(actor: Principal, assignmentId: string) {
   const db = getDb();
   const [a] = await db.select().from(s.roleAssignment).where(eq(s.roleAssignment.id, assignmentId));
   if (!a) throw new AccessError('NOT_FOUND', 404);
-  if (a.scope !== 'tournament') await authorize(actor, 'users.manage');
+  const [role] = await db.select().from(s.roleDefinition).where(eq(s.roleDefinition.id, a.roleId));
+  if (role && ['treasurer', 'check-in'].includes(role.name))
+    await authorize(actor, 'roles.manage', { editionId: a.editionId || undefined });
+  else if (a.scope !== 'tournament') await authorize(actor, 'users.manage');
   else await authorize(actor, 'roles.manage', { editionId: a.editionId || undefined });
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(270027)`);
@@ -169,6 +174,7 @@ export async function ensureTournamentRole(
       'entry.manage',
       'entry.export',
       'participant.communicate',
+      'operations.read',
     ]) {
       const [permission] = await tx
         .select()

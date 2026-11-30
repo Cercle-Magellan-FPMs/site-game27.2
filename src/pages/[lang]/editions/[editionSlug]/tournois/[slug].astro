@@ -1,6 +1,7 @@
 ---
 import { missingTranslations } from '../../../../../server/cms/model';
 import CmsItems from '../../../../../components/CmsItems.astro';
+import AdmissionIncluded from '../../../../../components/AdmissionIncluded.astro';
 import RegistrationStatus from '../../../../../components/RegistrationStatus.astro';
 import Layout from '../../../../../layouts/Layout.astro';
 import { contentRepository } from '../../../../../lib/content-repository';
@@ -84,6 +85,7 @@ const fields = [
     <p class="intro">{copy(item.description)}</p>
   </header>
   <section class="page-content">
+    <AdmissionIncluded lang={lang} tournamentId={item.id} />
     <RegistrationStatus lang={lang} editionId={edition!.id} tournamentId={item!.id} />
 
     <dl class="detail-list">

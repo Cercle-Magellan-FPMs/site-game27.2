@@ -1,3 +1,8 @@
+import * as finance5 from '../../src/server/finance/service';
+import * as ticket5 from '../../src/server/finance/ticketing';
+import * as read5 from '../../src/server/finance/read';
+import { operationalRoles } from '../../src/server/finance/permissions';
+import { POST as financePost, GET as financeGet } from '../../src/pages/api/finance/[action]';
 import * as events4 from '../../src/server/participation/events';
 import * as teams4 from '../../src/server/participation/teams';
 import * as entries4 from '../../src/server/participation/entries';
@@ -2198,5 +2203,762 @@ describe('Phase 4 locked rosters, version upgrades and account lifecycle', () =>
     expect(after.state).toBe('sent');
     expect(after.attempts).toBe(2);
     expect(JSON.stringify(after)).not.toContain(a.email);
+  });
+});
+
+async function setup5() {
+  const r = await root(),
+    e = await openEdition4(r, { priceCents: 500 });
+  await finance5.saveConfiguration(
+    r.p,
+    e.id,
+    {
+      paymentsEnabled: true,
+      ticketsEnabled: true,
+      checkInEnabled: true,
+      methods: ['cash'],
+      partialPayments: true,
+      collectivePayments: true,
+      cancellationPolicy: 'release',
+      allowWaivers: true,
+      discountLimitCents: 500,
+      accessConditionsConfirmed: true,
+    },
+    0,
+  );
+  return { r, e };
+}
+async function order5(userId: string, editionId: string) {
+  const [o] = await getDb()
+    .select()
+    .from(s.financialOrder)
+    .where(and(eq(s.financialOrder.userId, userId), eq(s.financialOrder.editionId, editionId)));
+  return o;
+}
+async function paid5(
+  r: Awaited<ReturnType<typeof root>>,
+  e: Awaited<ReturnType<typeof openEdition4>>,
+  a: Awaited<ReturnType<typeof account>>,
+  amount = 500,
+) {
+  const o = await order5(a.p.user.id, e.id),
+    t = await finance5.receivePayment(r.p, e.id, {
+      amountCents: amount,
+      method: 'cash',
+      reference: 'FAKE-' + randomUUID(),
+      receivedAt: new Date().toISOString(),
+      idempotencyKey: randomUUID(),
+      reason: 'Fictional cash receipt for isolated testing',
+    });
+  await finance5.allocatePayment(r.p, e.id, {
+    transactionId: t.id,
+    orderId: o.id,
+    amountCents: amount,
+    idempotencyKey: randomUUID(),
+  });
+  return { o, t };
+}
+async function tournament5(
+  r: Awaited<ReturnType<typeof root>>,
+  e: Awaited<ReturnType<typeof openEdition4>>,
+  price: number | null,
+  extra: Record<string, unknown> = {},
+) {
+  return openTournament4(r, e, {
+    proposedFeeCents: price,
+    feeApproved: true,
+    substituteFeeCents: 0,
+    ...extra,
+  });
+}
+async function participation5(
+  r: Awaited<ReturnType<typeof root>>,
+  e: Awaited<ReturnType<typeof openEdition4>>,
+  a: Awaited<ReturnType<typeof account>>,
+  price: number,
+  extra: Record<string, unknown> = {},
+) {
+  const t = await tournament5(r, e, price, extra),
+    entry = await solo4(a, t);
+  await entries4.submitEntry(a.p, entry.id);
+  return { t, entry };
+}
+async function http5(c: Client, action: string, data?: unknown) {
+  const request = new Request(origin + '/api/finance/' + action, {
+    method: data ? 'POST' : 'GET',
+    headers: c.headers(),
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  return (data ? financePost : financeGet)({
+    request,
+    params: { action },
+    url: new URL(request.url),
+  } as never);
+}
+describe('Phase 5 immutable finances, individual tickets and scoped admission', () => {
+  beforeEach(() => {
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'true';
+    process.env.PAYMENTS_ENABLED = 'true';
+    process.env.TICKETING_ENABLED = 'true';
+    process.env.CHECK_IN_ENABLED = 'true';
+  });
+  afterEach(() => {
+    for (const key of [
+      'EVENT_REGISTRATIONS_ENABLED',
+      'PAYMENTS_ENABLED',
+      'TICKETING_ENABLED',
+      'CHECK_IN_ENABLED',
+    ])
+      process.env[key] = 'false';
+  });
+  it('bills general entry once, then only the sum of accepted paid tournaments with frozen prices', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      o = await order5(a.p.user.id, e.id);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(500);
+    await participation5(r, e, a, 1500);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(1500);
+    const { t } = await participation5(r, e, a, 2500);
+    await participation5(r, e, a, 1500);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(5500);
+    let changed = await cms.saveResource(
+      r.p,
+      t.id,
+      { ...t.draft, proposedFeeCents: 9999 },
+      t.revision,
+    );
+    changed = await cms.saveResource(
+      r.p,
+      changed.id,
+      { ...changed.draft, feeApproved: true },
+      changed.revision,
+    );
+    changed = await cms.transition(r.p, changed.id, 'publish', changed.revision);
+    await finance5.refreshFinances(r.p, e.id);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(5500);
+  });
+  it('keeps general admission for a free tournament unless committee approval explicitly includes it', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      o = await order5(a.p.user.id, e.id);
+    await participation5(r, e, a, 0);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(500);
+    await participation5(r, e, a, 0, { freeAdmissionIncluded: true });
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(0);
+  });
+  it('does not grant free entry for unknown pricing, pending entries or waiting lists', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      t = await tournament5(r, e, null),
+      entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    const o = await order5(a.p.user.id, e.id);
+    expect((await finance5.balance(getDb(), o.id)).state).toBe('unpriced');
+    await expect(ticket5.issueTicket(a.p, e.id)).rejects.toThrow('PRICE_UNKNOWN');
+    const b = await registered4(e),
+      manual = await tournament5(r, e, 1500, { validation: 'manual' }),
+      draft = await solo4(b, manual);
+    await entries4.submitEntry(b.p, draft.id);
+    expect((await finance5.balance(getDb(), (await order5(b.p.user.id, e.id)).id)).dueCents).toBe(
+      500,
+    );
+  });
+  it('credits an entry payment against a later tournament and restores the general fee only after the last inclusion is cancelled', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e);
+    const { o, t: receipt } = await paid5(r, e, a);
+    const one = await participation5(r, e, a, 1500),
+      two = await participation5(r, e, a, 1500);
+    expect((await finance5.balance(getDb(), o.id)).balanceCents).toBe(2500);
+    await entries4.cancelEntry(a.p, one.entry.id);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(1500);
+    await entries4.cancelEntry(a.p, two.entry.id);
+    expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(500);
+    expect(
+      (
+        await getDb()
+          .select()
+          .from(s.paymentTransaction)
+          .where(eq(s.paymentTransaction.id, receipt.id))
+      )[0].amountCents,
+    ).toBe(500);
+  });
+  it('splits a team tariff once among starters, bills substitutes explicitly and covers each selected player’s admission', async () => {
+    const { r, e } = await setup5(),
+      cap = await registered4(e),
+      a = await registered4(e),
+      sub = await registered4(e),
+      team = await teams4.createTeam(cap.p, e.id, 'Financial Team');
+    await join4(cap, a, team.id);
+    await join4(cap, sub, team.id);
+    const t = await tournament5(r, e, 3001, {
+        mode: 'team',
+        minPlayers: 2,
+        maxPlayers: 2,
+        substitutes: 1,
+        feeMode: 'team',
+        substituteFeeCents: 200,
+      }),
+      entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [
+      { userId: cap.p.user.id, position: 'starter' },
+      { userId: a.p.user.id, position: 'starter' },
+      { userId: sub.p.user.id, position: 'substitute' },
+    ]);
+    for (const player of [cap, a, sub])
+      await entries4.confirmPlayer(player.p, entry.id, {}, true, true);
+    await entries4.submitEntry(cap.p, entry.id);
+    const totals = [];
+    for (const player of [cap, a, sub])
+      totals.push(
+        (await finance5.balance(getDb(), (await order5(player.p.user.id, e.id)).id)).dueCents,
+      );
+    expect(totals.reduce((n, a) => n + a, 0)).toBe(3201);
+    expect(totals[2]).toBe(200);
+    const d = await entries4.entryDetail(cap.p, entry.id);
+    expect(JSON.stringify(d.financialIndicators)).not.toContain('Cents');
+  });
+  it('records partial and collective allocations without counting a transaction more than once', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      b = await registered4(e),
+      oa = await order5(a.p.user.id, e.id),
+      ob = await order5(b.p.user.id, e.id);
+    const t = await finance5.receivePayment(r.p, e.id, {
+      amountCents: 1000,
+      method: 'cash',
+      reference: 'FAKE-COLLECTIVE',
+      receivedAt: new Date().toISOString(),
+      idempotencyKey: randomUUID(),
+      reason: 'Fictional collective receipt for testing',
+    });
+    const key = randomUUID();
+    await finance5.allocatePayment(r.p, e.id, {
+      transactionId: t.id,
+      orderId: oa.id,
+      amountCents: 200,
+      idempotencyKey: key,
+    });
+    await finance5.allocatePayment(r.p, e.id, {
+      transactionId: t.id,
+      orderId: oa.id,
+      amountCents: 200,
+      idempotencyKey: key,
+    });
+    expect((await finance5.balance(getDb(), oa.id)).state).toBe('partially_paid');
+    await finance5.allocatePayment(r.p, e.id, {
+      transactionId: t.id,
+      orderId: ob.id,
+      amountCents: 500,
+      idempotencyKey: randomUUID(),
+    });
+    const stats = await read5.financialList(r.p, e.id);
+    expect(stats.stats.receivedCents).toBe(1000);
+    expect(stats.stats.unallocatedCents).toBe(300);
+  });
+  it('serializes competing allocations from independent connections on the same final funds', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      b = await registered4(e),
+      t = await finance5.receivePayment(r.p, e.id, {
+        amountCents: 500,
+        method: 'cash',
+        reference: 'FAKE-RACE',
+        receivedAt: new Date().toISOString(),
+        idempotencyKey: randomUUID(),
+        reason: 'Fictional receipt for allocation race',
+      });
+    const orders = await Promise.all([a, b].map((x) => order5(x.p.user.id, e.id)));
+    const results = await Promise.allSettled(
+      orders.map((o) =>
+        finance5.allocatePayment(r.p, e.id, {
+          transactionId: t.id,
+          orderId: o.id,
+          amountCents: 500,
+          idempotencyKey: randomUUID(),
+        }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      (await getDb().select().from(s.paymentAllocation)).reduce((n, a) => n + a.amountCents, 0),
+    ).toBe(500);
+  });
+  it('uses immutable compensating records and refuses retroactive receipt edits', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      { o, t } = await paid5(r, e, a, 700);
+    expect((await finance5.balance(getDb(), o.id)).overpaidCents).toBe(200);
+    await expect(
+      getDb()
+        .update(s.paymentTransaction)
+        .set({ amountCents: 1 })
+        .where(eq(s.paymentTransaction.id, t.id)),
+    ).rejects.toThrow();
+    await finance5.reversePayment(
+      r.p,
+      e.id,
+      t.id,
+      'Fictional correction of duplicated cash receipt',
+      randomUUID(),
+    );
+    expect((await finance5.balance(getDb(), o.id)).paidCents).toBe(0);
+    expect(await getDb().select().from(s.paymentTransaction)).toHaveLength(2);
+  });
+  it('bounds approved/executed refunds transactionally and never sends money automatically', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      { o } = await paid5(r, e, a);
+    const refunds = await Promise.all(
+      [1, 2].map(() =>
+        finance5.requestRefund(a.p, e.id, {
+          orderId: o.id,
+          amountCents: 400,
+          reason: 'Fictional cancellation refund request',
+          idempotencyKey: randomUUID(),
+        }),
+      ),
+    );
+    const outcomes = await Promise.allSettled(
+      refunds.map((rf) =>
+        finance5.decideRefund(r.p, e.id, {
+          id: rf.id,
+          action: 'approve',
+          reason: 'Fictional refund approval for testing',
+          idempotencyKey: randomUUID(),
+        }),
+      ),
+    );
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const approved = (
+        await getDb().select().from(s.refund).where(eq(s.refund.state, 'approved'))
+      )[0],
+      key = randomUUID();
+    expect((await finance5.balance(getDb(), o.id)).refundedCents).toBe(0);
+    await finance5.decideRefund(r.p, e.id, {
+      id: approved.id,
+      action: 'execute',
+      reason: 'Fictional bank execution recorded manually',
+      idempotencyKey: key,
+    });
+    await finance5.decideRefund(r.p, e.id, {
+      id: approved.id,
+      action: 'execute',
+      reason: 'Fictional bank execution retry',
+      idempotencyKey: key,
+    });
+    expect((await finance5.balance(getDb(), o.id)).refundedCents).toBe(400);
+  });
+  it('allows a permitted waiver and requires paid/onsite conditions before issuing one ticket per person', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      o = await order5(a.p.user.id, e.id);
+    await expect(ticket5.issueTicket(a.p, e.id)).rejects.toThrow('PAYMENT_DUE');
+    await finance5.adjustOrder(r.p, e.id, {
+      orderId: o.id,
+      amountCents: -500,
+      kind: 'waiver',
+      reason: 'Fictional committee-approved fee waiver',
+      idempotencyKey: randomUUID(),
+    });
+    const first = await ticket5.issueTicket(a.p, e.id),
+      again = await ticket5.issueTicket(a.p, e.id);
+    expect(first.id).toBe(again.id);
+    await participation5(r, e, a, 0, { freeAdmissionIncluded: true });
+    expect((await ticket5.issueTicket(a.p, e.id)).id).toBe(first.id);
+    expect(await getDb().select().from(s.ticket)).toHaveLength(1);
+  });
+  it('validates tickets through authenticated POST only, rejects a wrong edition, revokes and reissues securely', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      payment = await paid5(r, e, a);
+    expect(payment.o.id).toBeTruthy();
+    const issued = await ticket5.issueTicket(a.p, e.id),
+      row = (await getDb().select().from(s.ticket))[0];
+    const tok = await symmetricDecrypt({
+      key: (await import('node:crypto'))
+        .createHash('sha256')
+        .update('game-ticket-v1:' + process.env.BETTER_AUTH_SECRET)
+        .digest('hex'),
+      data: row.tokenCiphertext,
+    });
+    expect(tok).not.toContain(a.email);
+    const other = await openEdition4(r);
+    await expect(ticket5.inspectTicket(r.p, other.id, tok)).rejects.toThrow('WRONG_EDITION');
+    expect((await http5(a.c, 'inspect', { editionId: e.id, ticket: tok })).status).toBe(403);
+    expect((await http5(r.c, 'check-in')).status).toBe(404);
+    expect(await getDb().select().from(s.checkInEvent)).toHaveLength(0);
+    await ticket5.revokeTicket(r.p, e.id, issued.id, 'Fictional ticket lost or compromised');
+    await expect(
+      ticket5.checkIn(r.p, e.id, {
+        ticket: tok,
+        action: 'arrive',
+        method: 'qr',
+        reason: '',
+        idempotencyKey: randomUUID(),
+      }),
+    ).rejects.toThrow('TICKET_REVOKED');
+    await ticket5.issueTicket(r.p, e.id, a.p.user.id, true, 'Fictional secure ticket replacement');
+    await expect(ticket5.inspectTicket(r.p, e.id, tok)).rejects.toThrow('UNKNOWN_TICKET');
+    expect((await getDb().select().from(s.ticket))[0].id).toBe(issued.id);
+  });
+  it('records one arrival across two simultaneous devices and preserves motivated corrections', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e);
+    await paid5(r, e, a);
+    await ticket5.issueTicket(a.p, e.id);
+    const t = (await getDb().select().from(s.ticket))[0];
+    const results = await Promise.all(
+      [1, 2].map(() =>
+        ticket5.checkIn(r.p, e.id, {
+          ticket: t.reference,
+          action: 'arrive',
+          method: 'reference',
+          reason: '',
+          idempotencyKey: randomUUID(),
+        }),
+      ),
+    );
+    expect(await getDb().select().from(s.checkInEvent)).toHaveLength(1);
+    expect(results.some((r) => 'alreadyArrived' in r)).toBe(true);
+    await ticket5.checkIn(r.p, e.id, {
+      ticket: t.reference,
+      action: 'undo',
+      method: 'correction',
+      reason: 'Fictional mistaken arrival correction',
+      idempotencyKey: randomUUID(),
+    });
+    expect((await ticket5.attendance(getDb(), e.id, a.p.user.id)).arrived).toBe(false);
+    const ack = (
+      await getDb()
+        .select()
+        .from(s.auditEvent)
+        .where(eq(s.auditEvent.action, 'finance.checkin-duplicate'))
+    )[0];
+    expect(
+      await ticket5.checkIn(r.p, e.id, {
+        ticket: t.reference,
+        action: 'arrive',
+        method: 'reference',
+        reason: '',
+        idempotencyKey: ack.resourceId!,
+      }),
+    ).toHaveProperty('alreadyArrived', true);
+    expect((await ticket5.attendance(getDb(), e.id, a.p.user.id)).arrived).toBe(false);
+  });
+  it('invalidates cancelled registration tickets without deleting financial history', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      { o } = await paid5(r, e, a);
+    await ticket5.issueTicket(a.p, e.id);
+    const reg = (await getDb().select().from(s.eventRegistration))[0];
+    await events4.cancelEvent(a.p, reg.id);
+    expect((await getDb().select().from(s.ticket))[0].state).toBe('revoked');
+    expect((await finance5.balance(getDb(), o.id)).overpaidCents).toBe(500);
+    expect(await getDb().select().from(s.paymentTransaction)).toHaveLength(1);
+  });
+  it('separates treasury, check-in and tournament permissions and rejects cross-edition UUIDs without MFA', async () => {
+    const { r, e } = await setup5(),
+      other = await openEdition4(r),
+      a = await registered4(e),
+      clerk = await account(),
+      treasurer = await account();
+    await enableMfa(clerk.c);
+    await enableMfa(treasurer.c);
+    await assignRole(r.p, {
+      userId: clerk.p.user.id,
+      roleId: operationalRoles['check-in'],
+      editionId: e.id,
+    });
+    await assignRole(r.p, {
+      userId: treasurer.p.user.id,
+      roleId: operationalRoles.treasurer,
+      editionId: e.id,
+    });
+    const cp = await clerk.c.principal(),
+      tp = await treasurer.c.principal();
+    await expect(read5.financialList(cp, e.id)).rejects.toThrow('FORBIDDEN');
+    expect(JSON.stringify(await read5.searchAdmission(cp, e.id, 'Fictional'))).not.toContain(
+      a.email,
+    );
+    await expect(finance5.saveConfiguration(tp, e.id, {}, 1)).rejects.toThrow('FORBIDDEN');
+    await expect(read5.financialList(tp, other.id)).rejects.toThrow('FORBIDDEN');
+    await expect(
+      read5.orderDetail(a.p, (await order5(a.p.user.id, e.id)).id),
+    ).resolves.toBeTruthy();
+    const b = await account();
+    await expect(read5.orderDetail(b.p, (await order5(a.p.user.id, e.id)).id)).rejects.toThrow(
+      'MFA_REQUIRED',
+    );
+  });
+  it('blocks real-operation gates independently while retaining public account signup', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e);
+    process.env.PAYMENTS_ENABLED = 'false';
+    expect(
+      (
+        await http5(r.c, 'receive', {
+          editionId: e.id,
+          amountCents: 500,
+          method: 'cash',
+          reference: 'FAKE',
+          receivedAt: new Date().toISOString(),
+          idempotencyKey: randomUUID(),
+          reason: 'Fictional rejected gated operation',
+        })
+      ).status,
+    ).toBe(409);
+    expect(await getDb().select().from(s.paymentTransaction)).toHaveLength(0);
+    process.env.TICKETING_ENABLED = 'false';
+    await expect(ticket5.issueTicket(a.p, e.id)).rejects.toThrow('ADMISSION_DISABLED');
+    expect((await signup()).email).toContain('@example.invalid');
+  });
+  it('charges only accepted entries and transactionally reprices a FIFO promotion', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      b = await registered4(e),
+      t = await tournament5(r, e, 1500, { maxEntries: 1, waitingList: true }),
+      first = await solo4(a, t),
+      second = await solo4(b, t);
+    await entries4.submitEntry(a.p, first.id);
+    await entries4.submitEntry(b.p, second.id);
+    expect((await finance5.balance(getDb(), (await order5(b.p.user.id, e.id)).id)).dueCents).toBe(
+      500,
+    );
+    await entries4.cancelEntry(a.p, first.id);
+    expect((await finance5.balance(getDb(), (await order5(b.p.user.id, e.id)).id)).dueCents).toBe(
+      1500,
+    );
+    expect((await finance5.balance(getDb(), (await order5(a.p.user.id, e.id)).id)).dueCents).toBe(
+      500,
+    );
+  });
+  it('keeps onsite payment due distinct from a paid ticket and requires payment before admission', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e);
+    const cfg = await finance5.configuration(getDb(), e.id);
+    await finance5.saveConfiguration(
+      r.p,
+      e.id,
+      { ...cfg.data, ticketPolicy: 'on_site' },
+      cfg.revision,
+    );
+    await ticket5.issueTicket(a.p, e.id);
+    const t = (await getDb().select().from(s.ticket))[0];
+    expect((await ticket5.admissionEligibility(getDb(), e.id, a.p.user.id)).code).toBe(
+      'ON_SITE_PAYMENT_DUE',
+    );
+    await expect(
+      ticket5.checkIn(r.p, e.id, {
+        ticket: t.reference,
+        action: 'arrive',
+        method: 'reference',
+        reason: '',
+        idempotencyKey: randomUUID(),
+      }),
+    ).rejects.toThrow('PAYMENT_DUE');
+    await paid5(r, e, a);
+    await expect(
+      ticket5.checkIn(r.p, e.id, {
+        ticket: t.reference,
+        action: 'arrive',
+        method: 'reference',
+        reason: '',
+        idempotencyKey: randomUUID(),
+      }),
+    ).resolves.toBeTruthy();
+  });
+  it('requires explicit bank change confirmation and blocks stale configuration revisions', async () => {
+    const { r, e } = await setup5(),
+      cfg = await finance5.configuration(getDb(), e.id);
+    await expect(
+      finance5.saveConfiguration(
+        r.p,
+        e.id,
+        { ...cfg.data, beneficiary: 'Fictional organizer' },
+        cfg.revision,
+        false,
+      ),
+    ).rejects.toThrow('BANK_CHANGE_CONFIRMATION_REQUIRED');
+    await finance5.saveConfiguration(
+      r.p,
+      e.id,
+      { ...cfg.data, beneficiary: 'Fictional organizer' },
+      cfg.revision,
+      true,
+    );
+    await expect(
+      finance5.saveConfiguration(r.p, e.id, cfg.data, cfg.revision, true),
+    ).rejects.toThrow('REVISION_CONFLICT');
+  });
+  it('takes treasury permission removal into account on the next request and protects financial CSV cells', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      treasurer = await account();
+    await enableMfa(treasurer.c);
+    const assignment = await assignRole(r.p, {
+        userId: treasurer.p.user.id,
+        roleId: operationalRoles.treasurer,
+        editionId: e.id,
+      }),
+      tp = await treasurer.c.principal();
+    await getDb()
+      .update(s.user)
+      .set({ firstName: '=FAKE_FORMULA' })
+      .where(eq(s.user.id, a.p.user.id));
+    const csv = await read5.exportFinance(tp, e.id, ['firstName', 'dueCents'], {}, 'fr');
+    expect(csv).toContain("'=FAKE_FORMULA");
+    expect(csv).not.toContain(a.email);
+    await removeRole(r.p, assignment!.id);
+    await expect(read5.financialList(tp, e.id)).rejects.toThrow('FORBIDDEN');
+  });
+  it('blocks cross-origin financial writes and duplicate receipts and preserves notifications after SMTP failure', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      input = {
+        editionId: e.id,
+        amountCents: 500,
+        method: 'cash',
+        reference: 'FAKE-UNIQUE',
+        receivedAt: new Date().toISOString(),
+        idempotencyKey: randomUUID(),
+        reason: 'Fictional receipt for idempotency test',
+      };
+    const req = new Request(origin + '/api/finance/receive', {
+      method: 'POST',
+      headers: { ...Object.fromEntries(r.c.headers()), origin: 'https://attacker.invalid' },
+      body: JSON.stringify(input),
+    });
+    expect(
+      (
+        await financePost({
+          request: req,
+          params: { action: 'receive' },
+          url: new URL(req.url),
+        } as never)
+      ).status,
+    ).toBe(403);
+    expect((await http5(r.c, 'receive', input)).status).toBe(200);
+    expect((await http5(r.c, 'receive', input)).status).toBe(200);
+    expect((await http5(r.c, 'receive', { ...input, idempotencyKey: randomUUID() })).status).toBe(
+      409,
+    );
+    await paid5(r, e, a);
+    const order = await order5(a.p.user.id, e.id);
+    await notifications4.processNotificationBatch({
+      deliver: async () => {
+        throw Error('Fictional SMTP failure');
+      },
+    });
+    expect((await finance5.balance(getDb(), order.id)).paidCents).toBe(500);
+    expect(
+      (await getDb().select().from(s.notificationOutbox)).some((x) => x.state === 'pending'),
+    ).toBe(true);
+  });
+  it('permits only one concurrent refund execution and blocks admission for a financial dispute', async () => {
+    const { r, e } = await setup5(),
+      a = await registered4(e),
+      { o } = await paid5(r, e, a);
+    await finance5.markFinancialException(
+      r.p,
+      e.id,
+      o.id,
+      'dispute',
+      'Fictional financial dispute awaiting review',
+    );
+    await expect(ticket5.issueTicket(a.p, e.id)).rejects.toThrow('FINANCIAL_REVIEW_REQUIRED');
+    await finance5.markFinancialException(
+      r.p,
+      e.id,
+      o.id,
+      'none',
+      'Fictional dispute resolved by the treasurer',
+    );
+    const rf = await finance5.requestRefund(a.p, e.id, {
+      orderId: o.id,
+      amountCents: 500,
+      reason: 'Fictional full refund request for testing',
+      idempotencyKey: randomUUID(),
+    });
+    await finance5.decideRefund(r.p, e.id, {
+      id: rf.id,
+      action: 'approve',
+      reason: 'Fictional refund approved by treasury',
+      idempotencyKey: randomUUID(),
+    });
+    const result = await Promise.allSettled(
+      [1, 2].map(() =>
+        finance5.decideRefund(r.p, e.id, {
+          id: rf.id,
+          action: 'execute',
+          reason: 'Fictional manual refund execution recorded',
+          idempotencyKey: randomUUID(),
+        }),
+      ),
+    );
+    expect(result.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect((await finance5.balance(getDb(), o.id)).refundedCents).toBe(500);
+  });
+  it('lets a tournament manager propose a new price while only the committee can approve it', async () => {
+    const { r, e } = await setup5(),
+      t = await tournament5(r, e, 1500),
+      manager = await account();
+    await enableMfa(manager.c);
+    const [role] = await getDb()
+      .select()
+      .from(s.roleDefinition)
+      .where(eq(s.roleDefinition.tournamentId, t.id));
+    await assignRole(r.p, {
+      userId: manager.p.user.id,
+      roleId: role.id,
+      editionId: e.id,
+      tournamentId: t.id,
+    });
+    const actor = await manager.c.principal();
+    const proposal = await cms.saveResource(
+      actor,
+      t.id,
+      { ...t.draft, proposedFeeCents: 2000, feeApproved: true },
+      t.revision,
+    );
+    expect(proposal.draft.feeApproved).toBe(false);
+    await expect(
+      cms.saveResource(actor, t.id, { ...proposal.draft, feeApproved: true }, proposal.revision),
+    ).rejects.toThrow('FORBIDDEN');
+    const approved = await cms.saveResource(
+      r.p,
+      t.id,
+      { ...proposal.draft, feeApproved: true },
+      proposal.revision,
+    );
+    expect(approved.draft.feeApproved).toBe(true);
+  });
+  it('includes general admission for a paid substitute even when the starting-player tournament fee is zero', async () => {
+    const { r, e } = await setup5(),
+      cap = await registered4(e),
+      sub = await registered4(e),
+      team = await teams4.createTeam(cap.p, e.id, 'Substitute Admission Test');
+    await join4(cap, sub, team.id);
+    const t = await tournament5(r, e, 0, {
+        mode: 'team',
+        minPlayers: 1,
+        maxPlayers: 1,
+        substitutes: 1,
+        substituteFeeCents: 200,
+        freeAdmissionIncluded: false,
+      }),
+      entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [
+      { userId: cap.p.user.id, position: 'starter' },
+      { userId: sub.p.user.id, position: 'substitute' },
+    ]);
+    for (const p of [cap, sub]) await entries4.confirmPlayer(p.p, entry.id, {}, true, true);
+    await entries4.submitEntry(cap.p, entry.id);
+    expect((await finance5.balance(getDb(), (await order5(cap.p.user.id, e.id)).id)).dueCents).toBe(
+      500,
+    );
+    expect((await finance5.balance(getDb(), (await order5(sub.p.user.id, e.id)).id)).dueCents).toBe(
+      200,
+    );
   });
 });

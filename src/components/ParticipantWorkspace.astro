@@ -15,6 +15,9 @@ const sections = [
 
 <nav class="demo-tabs" aria-label={t(lang, 'Espace participant', 'Participant space')}>
   <a href={`/${lang}/account/profile/`}>{t(lang, 'Mon profil', 'My profile')}</a>
+  <a href={`/${lang}/account/finance/`}>
+    {t(lang, 'Mes paiements et billets', 'My payments and tickets')}
+  </a>
   {sections.map(([key, fr, en]) => (
     <a
       href={key === 'overview' ? `/${lang}/account/` : `/${lang}/account/play/${key}/`}

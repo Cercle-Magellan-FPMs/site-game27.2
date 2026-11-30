@@ -158,6 +158,10 @@ export const tournamentInput = z
     gameIdentifiers: pair.default({ fr: '', en: '' }),
     proposedFeeCents: cents,
     feeApproved: z.boolean().default(false),
+    feeMode: z.enum(['player', 'team']).default('player'),
+    substituteFeeCents: cents,
+    freeAdmissionIncluded: z.boolean().default(false),
+    paymentTerms: pair.default({ fr: '', en: '' }),
   })
   .strict();
 export const itemInput = z

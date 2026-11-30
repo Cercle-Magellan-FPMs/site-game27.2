@@ -5,6 +5,19 @@ import * as s from '../db/schema';
 import { createMailTransport } from '../notifications/transport';
 import { backendConfig } from '../config';
 export const notificationCopy = {
+  'amount-due': [
+    'Votre récapitulatif financier est disponible',
+    'Your financial summary is available',
+  ],
+  'payment-confirmed': ['Paiement reçu ou partiel enregistré', 'Full or partial payment recorded'],
+  'financial-adjustment': ['Votre montant dû a été ajusté', 'Your balance has been adjusted'],
+  'waiver-granted': ['Gratuité accordée', 'Fee waiver granted'],
+  'refund-approved': ['Remboursement approuvé', 'Refund approved'],
+  'refund-executed': ['Remboursement exécuté', 'Refund completed'],
+  'ticket-available': ['Votre billet est disponible', 'Your ticket is available'],
+  'ticket-revoked': ['Votre billet a été révoqué', 'Your ticket was revoked'],
+  'ticket-replaced': ['Votre billet a été remplacé', 'Your ticket was replaced'],
+  'payment-reminder': ['Échéance de paiement à venir', 'Payment deadline approaching'],
   'team-invitation': ['Invitation à rejoindre une équipe', 'Invitation to join a team'],
   'invitation-accepted': ['Invitation acceptée', 'Invitation accepted'],
   'invitation-declined': ['Invitation refusée', 'Invitation declined'],

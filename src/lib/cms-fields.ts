@@ -212,6 +212,28 @@ export const tournamentFields = [
     undefined,
     true,
   ),
+  f(
+    'feeMode',
+    'Tarification (par équipe : total partagé entre titulaires)',
+    'Pricing (per team: total shared between starters)',
+    'select',
+    ['player', 'team'],
+  ),
+  f(
+    'substituteFeeCents',
+    'Prix par remplaçant en centimes (vide : inconnu)',
+    'Price per substitute in cents (empty: unknown)',
+    'number',
+    undefined,
+    true,
+  ),
+  f(
+    'freeAdmissionIncluded',
+    'Tournoi gratuit : entrée générale incluse',
+    'Free tournament: general admission included',
+    'checkbox',
+  ),
+  f('paymentTerms', 'Modalités particulières de paiement', 'Special payment terms', 'pair'),
   f('feeApproved', 'Frais approuvés par le comité', 'Fee approved by committee', 'checkbox'),
   f('documents', 'Documents', 'Documents', 'documents'),
 ];

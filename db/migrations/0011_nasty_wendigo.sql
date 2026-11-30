@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "receipt_unique_reference" ON "payment_transaction" USING btree ("edition_id","method","reference") WHERE "payment_transaction"."reverses_id" is null;

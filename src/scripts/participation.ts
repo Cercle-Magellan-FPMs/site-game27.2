@@ -305,10 +305,13 @@ function overview() {
     el(
       'p',
       text(
-        'Les paiements et billets seront disponibles lors de la phase 5.',
-        'Payments and tickets are planned for phase 5.',
+        'Consultez vos paiements et billets ; les activations sont contrôlées par édition.',
+        'View your payments and tickets; activation is controlled per edition.',
       ),
     ),
+  );
+  future.append(
+    link(text('Mes paiements et billets', 'My payments and tickets'), `/${lang}/account/finance/`),
   );
   content!.append(future);
 }
@@ -818,7 +821,13 @@ async function entryDetail(id: string) {
           ' · ' +
           (!p.needsConfirmation
             ? text('Participation confirmée', 'Participation confirmed')
-            : text('Confirmation manquante', 'Confirmation missing')),
+            : text('Confirmation manquante', 'Confirmation missing')) +
+          (result.owner
+            ? ' · ' +
+              (result.financialIndicators[p.userId]
+                ? text('En règle financièrement', 'Financially eligible')
+                : text('Situation financière à vérifier', 'Financial status needs review'))
+            : ''),
       ),
     );
   c.append(ul);

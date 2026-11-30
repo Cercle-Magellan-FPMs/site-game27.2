@@ -1,8 +1,8 @@
 # GAME — plateforme multi-éditions
 
-Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN, comptes, MFA, RBAC par UUID et CMS multi-éditions, équipes et inscriptions (phase 4). Aucun SSO externe.
+Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN, comptes, MFA, RBAC par UUID et CMS multi-éditions, équipes, inscriptions, finances manuelles et accueil (phase 5). Aucun SSO externe.
 
-Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Les membres `comitee` peuvent configurer Gmail depuis le panel de leur édition ; le superadministrateur conserve cet accès. Gmail est déjà configuré sur GAME dev et reste conservé. Les équipes et inscriptions sont implémentées mais les nouvelles inscriptions événementielles restent désactivées à la livraison. Les paiements ne sont pas implémentés.
+Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Les membres `comitee` peuvent configurer Gmail depuis le panel de leur édition ; le superadministrateur conserve cet accès. Gmail est déjà configuré sur GAME dev et reste conservé. Les équipes et inscriptions sont implémentées mais les nouvelles inscriptions événementielles restent désactivées à la livraison. Les paiements manuels, billets et accueil sont implémentés mais désactivés à la livraison.
 
 ## Installation
 
@@ -66,3 +66,9 @@ La création de comptes reste ouverte sur GAME dev. Les inscriptions réelles n�
 L’espace participant contient inscriptions, équipes, invitations ciblées, tournois, formulaires privés, notifications et planning CMS. Le panel dispose de listes paginées, décisions, exceptions motivées, exports sélectionnés et communication. Les règles s’appliquent aux services et aux API, avec MFA administrative et périmètres UUID. Aucun paiement ni billet opérationnel.
 
 Les emails événementiels utilisent une outbox PostgreSQL et Gmail existant. `NOTIFICATION_EMAILS_ENABLED` et `NOTIFICATION_WORKER_ENABLED` restent `false` à la livraison ; les emails d’authentification continuent normalement. Aucun nouveau service n’est nécessaire. Voir [inscriptions](docs/registrations.md), [équipes](docs/teams.md), [tournois](docs/tournament-registrations.md), [notifications](docs/notifications.md) et [rapport de phase 4](docs/phase-4-report.md).
+
+## Phase 5 — finances et accès fermés
+
+L’espace `/{lang}/account/finance/` présente les paiements/reçus privés et le billet individuel. Le panel `/{lang}/admin/operations/{finance|checkin|statistics}/` dispose de permissions scoped distinctes pour trésorerie et accueil, MFA et réauthentification. Aucun encaissement bancaire automatique ni prestataire externe.
+
+`PAYMENTS_ENABLED`, `TICKETING_ENABLED`, `CHECK_IN_ENABLED` restent false, en plus des trois verrous phase 4 ; chaque édition nécessite aussi une activation explicite. Le tarif général reste dans le CMS, les paramètres de tournoi doivent être approuvés par le comité, les coordonnées bancaires doivent être validées. Lire [paiements](docs/payments.md), [registre financier](docs/finance.md), [billets](docs/ticketing.md), [accueil](docs/check-in.md) et [rapport](docs/phase-5-report.md). Les reçus ne sont pas des factures fiscales. La recette caméra physique et la sauvegarde indépendante restent à réaliser avant ouverture.

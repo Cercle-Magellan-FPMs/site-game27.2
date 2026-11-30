@@ -61,3 +61,11 @@ Réutiliser app, PG18, rôles runtime/migration et volume `/app/data/media` exis
 5. Déployer manuellement via Dokploy exclusivement GAME dev ; tester health/ready, HTTPS, FR/EN, refus des inscriptions désactivées, auth, volume et ressources. Comparer les services hors projet et empreintes des données préservées.
 
 Rollback de cette livraison, inscriptions encore vides/fermées : redéployer le commit phase 3 `cbefbb3` sans supprimer les tables, volume ou clés ; ses lectures CMS tolèrent les ajouts et aucun dossier d’inscription réel n’est à exploiter. Après ouverture réelle, utiliser une image phase 4 compatible ; un rollback phase 3 ne sait pas administrer ces inscriptions. Aucun downgrade destructif ni réinitialisation DB. Les modifications de contenu/rôles sont préservées par la migration additive. Sauvegarde distante planifiée toujours non configurée.
+
+## Phase 5 — mêmes services, activations fermées
+
+Ne créer aucun service ni volume supplémentaire. Conserver application, PG18, rôle runtime/migration distinct, média, domaine/réseau/port 4321 et un réplica. Préserver exactement les clés Better Auth/SMTP et Gmail. Ajouter seulement PAYMENTS_ENABLED=false, TICKETING_ENABLED=false, CHECK_IN_ENABLED=false ; conserver les trois verrous phase 4 faux et les paramètres d’ouverture des comptes.
+
+Avant push : vérifier Auto Deploy hors production, tests/CI. Avant migration : paramètres privés chiffrés, snapshot DB/médias cohérent en suspendant brièvement le seul conteneur GAME dev, reprise dans finally. Restaurer dans base/répertoire isolés et répéter migrations+seed sur la copie. Appliquer 0009–0013 avec le compte migrateur puis seed idempotent de permissions, sans comptes/tarifs/banque fictifs. Déployer manuellement par Dokploy, vérifier health/ready, HTTPS FR/EN, verrous, empreintes, volume, logs et ressources ; comparer les autres services et production.
+
+Rollback avant activation réelle, tables phase 5 encore vides : image phase 4 b4461b1, sans supprimer les tables, données ou volume. Après utilisation réelle du registre, revenir seulement à une image phase 5 compatible ; l’image phase 4 ne sait ni présenter ni rapprocher ces données. Ne pas restaurer une sauvegarde sur la base active sans procédure de récupération validée. La sauvegarde distante planifiée reste à définir.

@@ -245,6 +245,7 @@ export const auditEvent = pgTable(
     actorId: text('actor_id'),
     targetUserId: text('target_user_id'),
     action: text('action').notNull(),
+    reason: text('reason'),
     resourceId: text('resource_id'),
     editionId: uuid('edition_id'),
     tournamentId: uuid('tournament_id'),
@@ -743,5 +744,262 @@ export const notificationOutbox = pgTable(
   (t) => [
     check('outbox_state', sql`${t.state} in ('pending','sending','sent','dead','discarded')`),
     index('outbox_dispatch').on(t.state, t.nextAttemptAt),
+  ],
+);
+
+// Phase 5: financial ledger, admission credentials and append-only attendance.
+export const paymentConfiguration = pgTable('payment_configuration', {
+  editionId: uuid('edition_id')
+    .primaryKey()
+    .references(() => edition.id),
+  revision: integer('revision').notNull().default(1),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+  updatedBy: text('updated_by').references(() => user.id),
+  updatedAt: date('updated_at').notNull().defaultNow(),
+});
+export const financialOrder = pgTable(
+  'financial_order',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    reference: text('reference').notNull().unique(),
+    currency: text('currency').notNull(),
+    pricingComplete: boolean('pricing_complete').notNull().default(false),
+    exceptionState: text('exception_state').notNull().default('none'),
+    exceptionReason: text('exception_reason'),
+    deadline: date('deadline'),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('order_person').on(t.editionId, t.userId),
+    unique('order_scope').on(t.editionId, t.id),
+    check('order_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+  ],
+);
+export const tournamentPriceSnapshot = pgTable(
+  'tournament_price_snapshot',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    tournamentId: uuid('tournament_id').notNull(),
+    entryId: uuid('entry_id').notNull().unique(),
+    data: jsonb('data').$type<Record<string, any>>().notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.tournamentId, t.entryId],
+      foreignColumns: [tournamentEntry.editionId, tournamentEntry.tournamentId, tournamentEntry.id],
+    }),
+  ],
+);
+export const orderItem = pgTable(
+  'order_item',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    sourceKey: text('source_key').notNull(),
+    tournamentId: uuid('tournament_id'),
+    amountCents: integer('amount_cents').notNull(),
+    snapshot: jsonb('snapshot').$type<Record<string, any>>().notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('item_source').on(t.orderId, t.sourceKey),
+    unique('item_scope').on(t.editionId, t.id),
+    foreignKey({
+      columns: [t.editionId, t.orderId],
+      foreignColumns: [financialOrder.editionId, financialOrder.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+    check('item_nonnegative', sql`${t.amountCents} >= 0`),
+  ],
+);
+export const paymentTransaction = pgTable(
+  'payment_transaction',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull(),
+    method: text('method').notNull(),
+    reference: text('reference').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    reversesId: uuid('reverses_id'),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    reason: text('reason').notNull(),
+    receivedAt: date('received_at').notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('transaction_idempotency').on(t.editionId, t.idempotencyKey),
+    unique('transaction_scope').on(t.editionId, t.id),
+    unique('transaction_reversal').on(t.reversesId),
+    uniqueIndex('receipt_unique_reference')
+      .on(t.editionId, t.method, t.reference)
+      .where(sql`${t.reversesId} is null`),
+    foreignKey({ columns: [t.editionId, t.reversesId], foreignColumns: [t.editionId, t.id] }),
+    check(
+      'transaction_amount',
+      sql`(${t.amountCents}>0 and ${t.reversesId} is null) or (${t.amountCents}<0 and ${t.reversesId} is not null)`,
+    ),
+    check('transaction_method', sql`${t.method} in ('bank','cash','correction')`),
+    index('transaction_reference').on(t.editionId, t.reference),
+  ],
+);
+export const paymentAllocation = pgTable(
+  'payment_allocation',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    transactionId: uuid('transaction_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('allocation_idempotency').on(t.editionId, t.idempotencyKey),
+    foreignKey({
+      columns: [t.editionId, t.orderId],
+      foreignColumns: [financialOrder.editionId, financialOrder.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.transactionId],
+      foreignColumns: [paymentTransaction.editionId, paymentTransaction.id],
+    }),
+    check('allocation_nonzero', sql`${t.amountCents}<>0`),
+    index('allocation_order').on(t.orderId),
+  ],
+);
+export const financialAdjustment = pgTable(
+  'financial_adjustment',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    itemId: uuid('item_id'),
+    amountCents: integer('amount_cents').notNull(),
+    kind: text('kind').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    reason: text('reason').notNull(),
+    actorId: text('actor_id').references(() => user.id),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('adjustment_idempotency').on(t.editionId, t.idempotencyKey),
+    foreignKey({
+      columns: [t.editionId, t.orderId],
+      foreignColumns: [financialOrder.editionId, financialOrder.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.itemId],
+      foreignColumns: [orderItem.editionId, orderItem.id],
+    }),
+    check('adjustment_kind', sql`${t.kind} in ('tariff','discount','waiver','correction')`),
+    index('adjustment_order').on(t.orderId),
+  ],
+);
+export const refund = pgTable(
+  'refund',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    state: text('state').notNull().default('requested'),
+    requestKey: uuid('request_key').notNull(),
+    executionKey: uuid('execution_key').unique(),
+    reason: text('reason').notNull(),
+    requestedBy: text('requested_by')
+      .notNull()
+      .references(() => user.id),
+    decidedBy: text('decided_by').references(() => user.id),
+    executedBy: text('executed_by').references(() => user.id),
+    createdAt: date('created_at').notNull().defaultNow(),
+    executedAt: date('executed_at'),
+  },
+  (t) => [
+    unique('refund_idempotency').on(t.editionId, t.requestKey),
+    foreignKey({
+      columns: [t.editionId, t.orderId],
+      foreignColumns: [financialOrder.editionId, financialOrder.id],
+    }),
+    check('refund_amount', sql`${t.amountCents}>0`),
+    check('refund_state', sql`${t.state} in ('requested','approved','rejected','executed')`),
+    check(
+      'refund_execution',
+      sql`(${t.state}='executed')=(${t.executedAt} is not null and ${t.executionKey} is not null and ${t.executedBy} is not null)`,
+    ),
+    index('refund_order').on(t.orderId),
+  ],
+);
+export const ticket = pgTable(
+  'ticket',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    userId: text('user_id').notNull(),
+    reference: text('reference').notNull().unique(),
+    tokenHash: text('token_hash').notNull().unique(),
+    tokenCiphertext: text('token_ciphertext').notNull(),
+    state: text('state').notNull().default('valid'),
+    generation: integer('generation').notNull().default(1),
+    issuedAt: date('issued_at').notNull().defaultNow(),
+    revokedAt: date('revoked_at'),
+  },
+  (t) => [
+    unique('ticket_person').on(t.editionId, t.userId),
+    unique('ticket_scope').on(t.editionId, t.id),
+    foreignKey({
+      columns: [t.editionId, t.userId],
+      foreignColumns: [eventRegistration.editionId, eventRegistration.userId],
+    }),
+    check('ticket_state', sql`${t.state} in ('valid','revoked')`),
+  ],
+);
+export const checkInEvent = pgTable(
+  'check_in_event',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    ticketId: uuid('ticket_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    action: text('action').notNull(),
+    method: text('method').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    reason: text('reason').notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('checkin_idempotency').on(t.editionId, t.idempotencyKey),
+    foreignKey({
+      columns: [t.editionId, t.ticketId],
+      foreignColumns: [ticket.editionId, ticket.id],
+    }),
+    check('checkin_action', sql`${t.action} in ('arrive','exit','undo')`),
+    check('checkin_method', sql`${t.method} in ('qr','reference','search','correction')`),
+    index('checkin_person').on(t.editionId, t.userId, t.createdAt),
   ],
 );

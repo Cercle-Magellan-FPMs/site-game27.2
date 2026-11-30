@@ -11,6 +11,20 @@ export async function guardCmsMutation(
   data: Record<string, any>,
 ) {
   await lockEdition(tx, row.editionId);
+  if (row.kind === 'edition') {
+    const [order] = await tx
+      .select()
+      .from(s.financialOrder)
+      .where(
+        and(
+          eq(s.financialOrder.editionId, row.editionId),
+          sql`${s.financialOrder.currency}<>${data.currency}`,
+        ),
+      )
+      .limit(1);
+    if (order) throw new AccessError('CURRENCY_FROZEN', 409);
+    return;
+  }
   if (row.kind !== 'tournament') return;
   const count = await countAccepted(tx, row.id);
   if (data.maxEntries !== null && data.maxEntries !== undefined && data.maxEntries < count)

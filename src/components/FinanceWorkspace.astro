@@ -1,0 +1,23 @@
+---
+import { t, type Language } from '../lib/i18n';
+const {
+  lang,
+  mode = 'account',
+  editionId = '',
+} = Astro.props as { lang: Language; mode?: string; editionId?: string };
+---
+
+<div data-finance data-mode={mode} data-edition-id={editionId}>
+  <p class="notice">
+    {t(
+      lang,
+      'Les activations de paiement, de billetterie et d’accueil sont indépendantes des comptes et inscriptions. Un QR de virement ne prouve aucun encaissement.',
+      'Payment, ticketing and admission gates are independent of accounts and registration. A bank transfer QR does not prove receipt of funds.',
+    )}
+  </p>
+  <p role="status" data-finance-feedback></p>
+  <div data-finance-toolbar></div>
+  <div data-finance-content></div>
+  <div data-finance-detail></div>
+</div>
+<script src="../scripts/finance.ts"></script>

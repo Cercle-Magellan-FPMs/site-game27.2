@@ -285,6 +285,7 @@ function editorField(
         label:
           (
             {
+              player: label('Par joueur', 'Per player'),
               individual: label('Individuel', 'Individual'),
               duo: 'Duo',
               team: label('Équipe', 'Team'),
@@ -403,6 +404,10 @@ function blank(k: string) {
       mode: 'individual',
       validation: 'manual',
       proposedFeeCents: null,
+      feeMode: 'player',
+      substituteFeeCents: null,
+      freeAdmissionIncluded: false,
+      paymentTerms: { fr: '', en: '' },
       registrationEnabled: false,
       eventRegistrationRequirement: 'accepted',
       incompatibleTournamentIds: [],

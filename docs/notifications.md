@@ -17,3 +17,7 @@ Les deux variables `NOTIFICATION_EMAILS_ENABLED` et `NOTIFICATION_WORKER_ENABLED
 Une exécution opérateur ponctuelle : `npm run notifications -- once` (requiert le drapeau emails true). Reprise d’une tâche dead : `npm run notifications -- retry-dead UUID`, accès terminal privé uniquement, avec audit sans contenu. Ne jamais envoyer les tâches de recette via Gmail réel. Le panel des participants présente les compteurs de file par périmètre et l’état de livraison ; prévoir une alerte d’exploitation avant ouverture.
 
 Tests : transport injecté simulé et identités fictives ; essais de panne, retry, déduplication, bail expiré, persistance transactionnelle et absence de coordonnées dans les tâches. La rétention des notifications/historiques doit être fixée avant l’ouverture réelle ; aucune purge non validée.
+
+## Phase 5 — notifications financières et billets
+
+Nouveaux événements : montant dû/instructions, paiement reçu/partiel, rappel manuel d’échéance, ajustement, gratuité, remboursement approuvé/exécuté, billet disponible/révoqué/remplacé. Ils utilisent la même outbox transactionnelle, déduplication et reprise ; ni adresse bancaire personnelle ni token de billet dans les tâches. Les rappels sont des actions autorisées, limitées et dédupliquées par jour, pas une nouvelle tâche planifiée externe. Gmail et ses clés restent inchangés. Les deux drapeaux d’envoi/worker restent faux sur GAME dev ; tests avec transport simulé uniquement.

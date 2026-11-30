@@ -1,3 +1,4 @@
+import { seedFinancePermissions } from '../src/server/finance/permissions';
 import { Pool } from 'pg';
 import { importCms } from '../src/server/cms/import';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -101,7 +102,8 @@ try {
           .onConflictDoNothing();
     }
   });
-  await drizzle(pool,{schema:s}).transaction(importCms);
+  await drizzle(pool, { schema: s }).transaction(importCms);
+  await drizzle(pool, { schema: s }).transaction(seedFinancePermissions);
   console.log('Seed and CMS import complete; no accounts created; existing content preserved');
 } catch {
   console.error('Seed failed');

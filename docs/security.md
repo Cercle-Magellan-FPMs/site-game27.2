@@ -43,3 +43,11 @@ Les nouvelles inscriptions réelles restent fermées par verrou opérateur, ind�
 Les réponses privées ne sont visibles que par leur auteur et les responsables autorisés du tournoi ; le capitaine ne voit que la confirmation. Exports à colonnes sélectionnées et cellules neutralisées ; audit sans contenu. Les logos ne sont accessibles qu’aux membres actuels et au comité autorisé. La désactivation/suppression demandée transfère le capitaine ou dissout et retire les participations, sans purge automatique des historiques. Les durées et bases légales de conservation doivent encore être validées. Acceptation du règlement distincte de la confidentialité.
 
 LFT et listes publiques restent inactifs. Les tests emploient game_test et un SMTP simulé ; aucune recette automatisée n’envoie de notification aux vrais comptes. Voir notifications.md pour les garanties et limites de livraison SMTP.
+
+## Phase 5 — fonds et QR
+
+Toutes les routes finance utilisent la session serveur, Zod strict, origine/CSRF et rate limiting. Les données client ne déterminent jamais un solde ni une éligibilité. Verrou transactionnel d’édition, clés uniques, contrôles SQL et écritures append-only empêchent doubles affectations, remboursements et réécriture de reçus. Le contrôle de devise est sérialisé avec la création des obligations. Les nouveaux rôles ne donnent aucun accès aux secrets Gmail ou à la recherche générale de comptes.
+
+Les QR de billets sont des tokens aléatoires sans donnée personnelle, hachés pour vérification et chiffrés pour restitution privée. Les anciens tokens sont invalidés à la réémission. Le token n’autorise jamais une connexion ni une action administrative. Le contrôle et l’arrivée sont des POST distincts ; GET ne crée pas de présence. Caméra et décodage restent locaux. Tous les espaces privés sont no-store/noindex, exports audités et cellules neutralisées.
+
+Finalités nouvelles : suivi des obligations et fonds, preuve d’encaissement/ajustement/remboursement, contrôle d’accès et présence. Fixer conservation, accès, exercice des droits et obligations associatives/fiscales avant activation ; aucune purge arbitraire. Aucun IBAN personnel de remboursement ou credential bancaire stocké. Les six verrous d’événement/notifications/finances/accueil restent fermés à la livraison, les comptes existants restent ouverts.

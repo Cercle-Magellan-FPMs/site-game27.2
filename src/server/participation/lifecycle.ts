@@ -154,4 +154,6 @@ export async function handleUnavailableUser(
     .update(s.teamInvitation)
     .set({ state: 'revoked', answeredAt: new Date() })
     .where(and(eq(s.teamInvitation.targetUserId, userId), eq(s.teamInvitation.state, 'pending')));
+  const { reconcileEdition } = await import('../finance/service');
+  for (const editionId of editions) await reconcileEdition(tx, editionId);
 }

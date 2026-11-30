@@ -1,0 +1,27 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import FinanceWorkspace from '../../../../components/FinanceWorkspace.astro';
+import { isLanguage, t } from '../../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+---
+
+<Layout lang={lang} title={t(lang, 'Mes paiements et billets', 'My payments and tickets')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / {t(lang, 'MON COMPTE', 'MY ACCOUNT')}</p>
+    <h1>{t(lang, 'Mes paiements et billets', 'My payments and tickets')}</h1>
+    <p>
+      {t(
+        lang,
+        'Votre solde, vos reçus de paiement et votre billet individuel. Les reçus ne sont pas des factures fiscales.',
+        'Your balance, payment receipts and individual ticket. Receipts are not tax invoices.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <a href={`/${lang}/account/`}>
+      {t(lang, 'Mon espace participant', 'My participant dashboard')}
+    </a>
+    <FinanceWorkspace lang={lang} />
+  </section>
+</Layout>

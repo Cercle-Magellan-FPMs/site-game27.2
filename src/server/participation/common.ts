@@ -142,7 +142,10 @@ export async function transaction<T>(
   return getDb().transaction(async (tx) => {
     await lockEdition(tx, editionId);
     await liveUser(tx, actor.user.id);
-    return work(tx);
+    const result = await work(tx);
+    const { reconcileEdition } = await import('../finance/service');
+    await reconcileEdition(tx, editionId, actor);
+    return result;
   });
 }
 export const countAccepted = async (tx: Executor, tournamentId: string) =>
