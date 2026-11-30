@@ -1,4 +1,4 @@
-import { game27, tournaments, type Edition, type Tournament } from '../content/editions';
+import type { Edition, Tournament } from '../content/editions';
 export interface ContentRepository {
   getFeaturedEdition(): Promise<Edition | undefined>;
   getEdition(slug: string): Promise<Edition | undefined>;
@@ -35,7 +35,7 @@ export function createContentRepository(
     },
   };
 }
-export const contentRepository = createContentRepository([game27], tournaments);
+export { postgresContentRepository as contentRepository } from '../server/cms/repository';
 export { eventState } from '../../public/scripts/event-state.js';
 export type Translation = { fr: string; en?: string };
 export function translatedContent(content: Translation, lang: 'fr' | 'en') {

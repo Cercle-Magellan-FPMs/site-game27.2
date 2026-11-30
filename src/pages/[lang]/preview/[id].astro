@@ -1,0 +1,65 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { fieldsFor } from '../../../lib/cms-fields';
+import { resource } from '../../../server/cms/service';
+import { isLanguage, t } from '../../../lib/i18n';
+import { z } from 'zod';
+const candidate = Astro.params.lang;
+if (!isLanguage(candidate)) return new Response(null, { status: 404 });
+const lang = candidate;
+let row;
+try {
+  row = await resource(Astro.locals.principal!, z.uuid().parse(Astro.params.id));
+} catch {
+  return new Response('Forbidden', { status: 403 });
+}
+function display(value: unknown): string {
+  if (value === null) return t(lang, 'À annoncer', 'To be announced');
+  if (value && typeof value === 'object' && 'fr' in value) {
+    const p = value as { fr: string; en?: string };
+    return p[lang] || `${p.fr} (${t(lang, 'traduction manquante', 'translation missing')})`;
+  }
+  return typeof value === 'object' ? '' : String(value);
+}
+---
+
+<Layout lang={lang} title={t(lang, 'Prévisualisation du brouillon', 'Draft preview')}>
+  <header class="page-header">
+    <p class="notice">
+      {t(
+        lang,
+        'Brouillon privé — aucune inscription n’est enregistrée.',
+        'Private draft — no registration is recorded.',
+      )}
+    </p>
+    <h1>{display(row.draft.name || row.draft.title)}</h1>
+  </header>
+  <section class="page-content">
+    {typeof row.draft.poster === 'string' && row.draft.poster && (
+      <img
+        src={row.draft.poster}
+        alt={display(row.draft.name)}
+        width="432"
+        height="540"
+        style="max-width:100%;height:auto"
+      />
+    )}
+    <dl class="detail-list">
+      {Object.entries(row.draft)
+        .filter(([, v]) => typeof v !== 'object' || v === null || 'fr' in v)
+        .map(([key, value]) => (
+          <div>
+            <dt>{fieldsFor(row.kind).find((f) => f.key === key)?.[lang] || key}</dt>
+            <dd style="white-space:pre-wrap">{display(value)}</dd>
+          </div>
+        ))}
+    </dl>
+    {Array.isArray(row.draft.blocks) &&
+      (row.draft.blocks as any[]).map((b) => (
+        <article class="info-card">
+          <h2>{display(b.title)}</h2>
+          <p style="white-space:pre-wrap">{display(b.text)}</p>
+        </article>
+      ))}
+  </section>
+</Layout>

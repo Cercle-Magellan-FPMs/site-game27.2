@@ -1,0 +1,89 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import CmsItems from '../../../../components/CmsItems.astro';
+import { contentRepository } from '../../../../lib/content-repository';
+import { isLanguage, t } from '../../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const edition = await contentRepository.getEdition(Astro.params.editionSlug!);
+if (!edition) return new Response(null, { status: 404 });
+const section = Astro.params.section!;
+const page = await contentRepository.getPage(section, lang, edition.id);
+const kind = (
+  {
+    programme: 'schedule',
+    activites: 'activity',
+    partenaires: 'sponsor',
+    resultats: 'result',
+    annonces: 'announcement',
+  } as Record<string, string>
+)[section];
+const items = kind ? await contentRepository.items(kind, edition.id) : [];
+const photos = section === 'galerie' ? await contentRepository.photos(edition.id) : [];
+if (!page && !kind && section !== 'galerie') return new Response(null, { status: 404 });
+const title = page?.title || t(lang, 'Contenus de l’édition', 'Edition content');
+---
+
+<Layout
+  edition={edition}
+  lang={lang}
+  title={`${title} · ${edition.name}`}
+  missingTranslation={page?.missing}
+>
+  <header class="page-header">
+    <p class="eyebrow">{edition.name}</p>
+    <h1>{title}</h1>
+    {page && <p>{page.intro}</p>}
+  </header>
+  <section class="page-content">
+    {page?.image && (
+      <img
+        src={page.image}
+        alt={page.title}
+        width="640"
+        height="360"
+        style="max-width:100%;height:auto"
+      />
+    )}
+    {page?.documents.map((d) => (
+      <p>
+        <a class="text-link" href={d.url}>
+          {d.label[lang] || d.label.fr}
+        </a>
+      </p>
+    ))}
+    {page?.mediaIds.map((id) => (
+      <img
+        src={`/media/${id}`}
+        alt={page.title}
+        width="480"
+        height="320"
+        loading="lazy"
+        style="max-width:100%;height:auto"
+      />
+    ))}
+
+    {page?.blocks.map((b) => (
+      <article class="info-card">
+        <h2>{b.title}</h2>
+        <p style="white-space:pre-wrap">{b.text}</p>
+      </article>
+    ))}
+    <CmsItems
+      items={items
+        .sort((a, b) => Date.parse(a.start || '') - Date.parse(b.start || ''))
+        .map((x) => ({ ...x, timezone: edition.timezone }))}
+      lang={lang}
+    />
+    {photos.map((m) => (
+      <img
+        src={`/media/${m.id}`}
+        alt={m.alt[lang] || m.alt.fr}
+        loading="lazy"
+        width="480"
+        height="320"
+        style="max-width:100%;height:auto"
+      />
+    ))}
+  </section>
+</Layout>

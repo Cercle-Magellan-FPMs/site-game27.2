@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { contentRepository, eventState, translatedContent } from '../src/lib/content-repository';
-import { editionSchema, game27 } from '../src/content/editions';
+import {
+  createContentRepository,
+  eventState,
+  translatedContent,
+} from '../src/lib/content-repository';
+import { editionSchema, game27, tournaments } from '../src/content/editions';
 import { pages } from '../src/content/pages';
+const contentRepository = createContentRepository([game27], tournaments);
 describe('publication and edition isolation', () => {
   it('does not resolve unknown editions or cross-edition tournaments', async () => {
     expect(await contentRepository.getEdition('game-26')).toBeUndefined();
@@ -54,8 +59,6 @@ it('rejects photos without explicit publication permission', () => {
     }).success,
   ).toBe(false);
 });
-import { createContentRepository } from '../src/lib/content-repository';
-import { tournaments } from '../src/content/editions';
 it('supports a second edition and hides draft parents and tournaments', async () => {
   const draft = {
     ...game27,

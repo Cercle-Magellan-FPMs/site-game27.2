@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, chmod } from 'node:fs/promises';
+import { mkdtemp, chmod, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Pool } from 'pg';
@@ -44,6 +44,13 @@ try {
       'role_assignment',
       'audit_event',
       'mail_configuration',
+      'cms_resource',
+      'cms_route',
+      'cms_import',
+      'form_version',
+      'media_asset',
+      'media_reference',
+      'site_settings',
     ]) {
       const a = await pool.query(`select count(*)::int n from "${table}"`),
         b = await check.query(`select count(*)::int n from "${table}"`);
@@ -53,9 +60,10 @@ try {
     await check.end();
   }
   console.log(
-    'Encrypted backup and real PostgreSQL restoration verified; seven table counts match.',
+    'Encrypted backup and real PostgreSQL restoration verified; fourteen table counts match.',
   );
 } finally {
   await pool.query(`drop database "${restored}"`);
   await pool.end();
+  await rm(folder, { recursive: true, force: true });
 }

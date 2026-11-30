@@ -1,5 +1,6 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
+import AdminNav from '../../../components/AdminNav.astro';
 import { isLanguage, t } from '../../../lib/i18n';
 import { z } from 'zod';
 import { inArray } from 'drizzle-orm';
@@ -45,12 +46,13 @@ try {
     <p>
       {t(
         lang,
-        'Connectez un compte Gmail pour les emails de votre édition. Les emails des comptes utilisent la configuration de l’édition mise en avant.',
-        'Connect Gmail for your edition’s emails. Account emails use the featured edition’s configuration.',
+        'Connectez un compte Gmail pour les emails de votre édition. Les emails des comptes conservent leur routage lors d’un changement d’édition mise en avant. Vous pouvez activer explicitement une configuration vérifiée.',
+        'Connect Gmail for your edition’s emails. Account email routing is preserved when the featured edition changes. You can explicitly activate a verified configuration.',
       )}
     </p>
   </header>
   <section class="page-content">
+    <AdminNav lang={lang} />
     {settings ? (
       <>
         <form method="get" class="admin-form">
@@ -158,6 +160,33 @@ try {
           </button>
           <p role="status" data-feedback></p>
         </form>
+        <p class="notice">
+          {settings.active
+            ? t(
+                lang,
+                'Cette configuration est utilisée pour les emails des comptes.',
+                'This configuration is used for account emails.',
+              )
+            : t(
+                lang,
+                'Cette configuration n’est pas le routage actif des comptes.',
+                'This configuration is not the active account mail route.',
+              )}
+        </p>
+        {!settings.active && settings.configured && (
+          <form
+            method="post"
+            class="account-form"
+            data-endpoint="/api/admin/mail-activate"
+            data-success={`/${lang}/admin/mail/?editionId=${selected}`}
+          >
+            <input type="hidden" name="editionId" value={selected} />
+            <button class="button outline">
+              {t(lang, 'Utiliser pour les emails des comptes', 'Use for account emails')}
+            </button>
+            <p role="status" data-feedback></p>
+          </form>
+        )}
         <form method="post" class="account-form" data-endpoint="/api/admin/mail-test">
           <input type="hidden" name="editionId" value={selected} />
           <p>

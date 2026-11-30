@@ -2,17 +2,17 @@
 
 ## Application
 
-Node 26 LTS ; HTTP interne sur 4321 ; entrée `dist/server/entry.mjs`. Le conteneur final utilise un utilisateur non privilégié, les dépendances de production et les fichiers compilés. Aucun volume de session, base ou partage réseau n’est nécessaire en phase 1. `/health` répond uniquement sur la disponibilité du processus ; ce n’est pas un contrôle futur de la base.
+Node 26 LTS ; HTTP interne sur 4321 ; entrée `dist/server/entry.mjs`. Le conteneur final utilise un utilisateur non privilégié, les dépendances de production et les fichiers compilés. PostgreSQL et un volume média persistant sont nécessaires en phase 3 ; aucun partage source en production. `/health` répond uniquement sur la disponibilité du processus ; ce n’est pas un contrôle futur de la base.
 
 ## Développement
 
-`npm ci && npm run dev`, ou `docker compose up web`. Le port Compose est lié à localhost. Pour préparer PostgreSQL, utiliser le profil `backend` et un mot de passe local non vide dans `.env`. Ne pas exposer le port de la base. Les parcours de compte utilisent désormais cette base ; le site public reste indépendant de sa disponibilité.
+`npm ci && npm run dev`, ou `docker compose up web`. Le port Compose est lié à localhost. Pour préparer PostgreSQL, utiliser le profil `backend` et un mot de passe local non vide dans `.env`. Ne pas exposer le port de la base. Les comptes et le site public utilisent cette base ; sans elle les pages dépendantes répondent 503.
 
-## Dokploy — procédure future manuelle
+## Dokploy — procédure manuelle
 
 1. Confirmer que le dépôt et la branche ne sont liés à aucun déploiement automatique de production avant le premier push. Ne pas activer de webhook dans cette livraison.
-2. Créer d’abord un environnement staging via les mécanismes existants ; construire le Dockerfile et router vers le port interne 4321. Utiliser les paramètres existants du proxy, sans les modifier.
-3. Vérifier `/health`, routes FR/EN, images, polices, navigation mobile, statuts HTTP et absence de collecte. Vérifier HTTPS et les en-têtes déjà fournis par l’infrastructure.
+2. Réutiliser exclusivement Site GAME dev et son application existante ; construire le Dockerfile et router vers le port interne 4321. Utiliser les paramètres existants du proxy, sans les modifier.
+3. Vérifier `/health`, routes FR/EN, images, polices, navigation mobile, statuts HTTP et conservation des paramètres de bêta autorisés. Vérifier HTTPS et les en-têtes déjà fournis par l’infrastructure.
 4. Compléter les informations légales, autorisations de médias, conditions et coordonnées de l’hébergeur avant toute publication publique.
 5. Après validation explicite de la mise en production, promouvoir l’image validée. Conserver le digest précédent et revenir à cette image en cas de régression.
 
@@ -34,6 +34,18 @@ Configurer en privé DATABASE_URL avec le rôle runtime non-superutilisateur et 
 
 Séquence : vérifier absence de déploiement automatique de production sur le dépôt/branche, tests complets, push main, sauvegarde privée des paramètres, migrations et seed manuels via accès interne/SSH, déploiement Dokploy, `/health` et `/ready`, comptes fictifs et captures SMTP de test, contrôle des logs/ressources et des autres services. Ne jamais publier de secret ou modifier NPM/DNS/pfSense/Kubernetes pour résoudre une erreur.
 
-La bêta GAME dev est ouverte avec APP_ENV=staging, PUBLIC_SIGNUP_ENABLED=true et REAL_DATA_COLLECTION_ENABLED=true. Aucune invitation ni liste d’adresses n’est utilisée. SMTP_DELIVERY_MODE=send est configuré, SMTP_HOST reste vide et SMTP_SETTINGS_SECRET contient une clé aléatoire privée de 32 caractères minimum. Le comité doit enregistrer son compte Google et son mot de passe d’application depuis le panel. Tant que cette configuration manque, `/ready` renvoie 503 pour la dépendance SMTP ; `/health`, la connexion du compte initial vérifié et le panel restent utilisables. La phase 2 ne propose aucune inscription événement, équipe ou paiement. Les secrets locaux et snapshots Dokploy restent hors Git avec permissions 600.
+La bêta GAME dev est ouverte avec APP_ENV=staging, PUBLIC_SIGNUP_ENABLED=true et REAL_DATA_COLLECTION_ENABLED=true. Aucune invitation ni liste d’adresses n’est utilisée. SMTP_DELIVERY_MODE=send est configuré, SMTP_HOST reste vide et SMTP_SETTINGS_SECRET contient une clé aléatoire privée de 32 caractères minimum. Gmail est déjà configuré depuis le panel ; préserver sa configuration et sa clé de chiffrement. Tant que cette configuration manque, `/ready` renvoie 503 pour la dépendance SMTP ; `/health`, la connexion du compte initial vérifié et le panel restent utilisables. La phase 2 ne propose aucune inscription événement, équipe ou paiement. Les secrets locaux et snapshots Dokploy restent hors Git avec permissions 600.
 
 Le rollback vers l’image phase 1 conserve PostgreSQL et son volume : ses tables supplémentaires sont compatibles avec cette version qui ne les utilise pas. Ne supprimer aucun volume ou migration. Une destination indépendante de sauvegarde n’étant pas encore disponible, la capacité préparée et testée ne constitue pas une sauvegarde automatisée active.
+
+## Phase 3 — CMS et stockage
+
+Avant chaque push : contrôler via Dokploy qu’aucun déploiement automatique de production ne cible ce dépôt/main. La CI ne déploie rien. Préserver toutes les variables privées et les drapeaux actuels de bêta ouverte.
+
+1. Tests, build et CI ; sauvegarde privée des paramètres et pg_dump chiffré avant migration.
+2. Ajouter uniquement un volume média à l’application existante (`/app/data/media`) et MEDIA_STORAGE_DIR ; conserver les autres montages, domaines, ports et secrets.
+3. Exécuter `db:migrate` avec le rôle de migration, puis `db:seed` : migrations additives 0003/0004 et import initial transactionnel. Les UUID existants et les attributions sont conservés. Ne jamais effacer le marqueur d’import pour actualiser un contenu.
+4. Déployer par Dokploy, stage runtime. Poppler est inclus dans l’image et le répertoire appartient à Node. Vérifier `/health`, `/ready`, HTTPS, FR/EN, anciens liens, ressources et noindex staging.
+5. Contrôler les logs, empreintes des données préservées, persistance du volume après remplacement du conteneur, CPU/RAM/disque et versions des autres services.
+
+Rollback : redéployer l’image phase 2 sans supprimer DB, tables, volume ou clés ; la vitrine phase 2 utilisera alors ses anciens contenus statiques. Ne pas supprimer les migrations ni restaurer directement sur la base active. Répéter la restauration en environnement isolé avant une intervention de récupération. Aucun service SMTP supplémentaire ou Mailpit n’est démarré.

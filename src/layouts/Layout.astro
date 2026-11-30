@@ -1,5 +1,8 @@
 ---
 import '../styles/global.css';
+import type { PublicEdition } from '../server/cms/repository';
+import { missingTranslations } from '../server/cms/model';
+import { contentRepository } from '../lib/content-repository';
 import { backendEnabled } from '../server/config';
 import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/600.css';
@@ -11,8 +14,20 @@ interface Props {
   lang: Language;
   title: string;
   demo?: boolean;
+  description?: string;
+  image?: string;
+  missingTranslation?: boolean;
+  edition?: PublicEdition;
 }
 const { lang, title, demo = false } = Astro.props;
+const featured = Astro.props.edition || (await contentRepository.getFeaturedEdition());
+const eventName = featured?.name || 'GAME';
+const description =
+  Astro.props.description ||
+  featured?.description[lang] ||
+  featured?.description.fr ||
+  t(lang, 'La LAN party du Cercle Magellan', 'Cercle Magellan LAN party');
+const image = Astro.props.image || featured?.poster || '/images/game-favicon.svg';
 const copy = ui[lang];
 const other = lang === 'fr' ? 'en' : 'fr';
 const alternate = Astro.url.pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${other}`);
@@ -29,27 +44,34 @@ const nav = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title} · GAME 27</title>
-    <meta
-      name="description"
-      content={t(
-        lang,
-        'La LAN party du Cercle Magellan : du 5 au 7 mars 2027 à Mons. Jeux, tournois et rencontres.',
-        'Cercle Magellan’s LAN party: 5–7 March 2027 in Mons. Games, tournaments and community.',
-      )}
-    />
+    <title>{title} · {eventName}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={`${title} · ${eventName}`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.url.origin).toString()} />
+    <meta property="og:url" content={Astro.url.toString()} />
     <meta name="theme-color" content="#00040B" />
-    <link rel="icon" href="/images/game-logo.svg" type="image/svg+xml" />
+    <link rel="icon" href={featured?.logo || '/images/game-favicon.svg'} />
     <link rel="alternate" hreflang={other} href={alternate} />
     {demo && <meta name="robots" content="noindex,nofollow" />}
   </head>
-  <body>
+  <body
+    style={
+      featured
+        ? `--primary:${/^#[0-9a-f]{6}$/i.test(featured.identity.primary) ? featured.identity.primary : '#42E1DD'};--secondary:${/^#[0-9a-f]{6}$/i.test(featured.identity.secondary) ? featured.identity.secondary : '#52DFAE'}`
+        : undefined
+    }
+  >
     <a class="skip" href="#main">
       {copy.skip}
     </a>
     <header class="header">
-      <a class="brand" href={`/${lang}/`} aria-label="GAME 27">
-        <img src="/images/game-logo.svg" alt="GAME 27" width="82" height="72" />
+      <a class="brand" href={`/${lang}/`} aria-label={eventName}>
+        {featured?.logo ? (
+          <img src={featured.logo} alt={eventName} width="82" height="72" />
+        ) : (
+          <span>{eventName}</span>
+        )}
       </a>
       <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
         {copy.menu}
@@ -80,12 +102,19 @@ const nav = [
     </header>
     {demo && <div class="demo-banner">{copy.demo}</div>}
     <main id="main">
+      {lang === 'en' &&
+        (Astro.props.missingTranslation ||
+          (featured && missingTranslations(featured).length > 0)) && (
+          <p class="notice">
+            Some translations are missing. The available French content is displayed.
+          </p>
+        )}
       <slot />
     </main>
     <footer>
       <div class="footer-top">
         <a class="footer-brand" href={`/${lang}/`}>
-          GAME<span>27</span>
+          {eventName}
           <small>BY CERCLE MAGELLAN</small>
         </a>
         <p>
@@ -95,9 +124,16 @@ const nav = [
             'Games. New friends. A weekend together.',
           )}
           <br />
-          <span class="muted">Mons · 05—07.03.2027</span>
+          <span class="muted">
+            {featured
+              ? new Intl.DateTimeFormat(lang, {
+                  dateStyle: 'medium',
+                  timeZone: featured.timezone,
+                }).formatRange(new Date(featured.start), new Date(featured.end))
+              : ''}
+          </span>
         </p>
-        <a class="text-link" href="https://discord.gg/mDAS3zDqFe">
+        <a class="text-link" href={featured?.discord || `/${lang}/contact/`}>
           Discord
         </a>
       </div>

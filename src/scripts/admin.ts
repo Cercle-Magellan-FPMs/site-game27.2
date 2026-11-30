@@ -110,8 +110,10 @@ document
         target.append(row);
       }
       form.querySelector('[data-feedback]')!.textContent = text(
-        'Recherche terminée.',
-        'Search completed.',
+        result.users.length
+          ? 'Recherche terminée (50 comptes maximum par page).'
+          : 'Aucun résultat.',
+        result.users.length ? 'Search completed (up to 50 accounts per page).' : 'No results.',
       );
     } catch (error) {
       form.querySelector('[data-feedback]')!.textContent =

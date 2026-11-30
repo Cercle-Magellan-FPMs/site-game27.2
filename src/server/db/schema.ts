@@ -263,3 +263,119 @@ export const mailConfiguration = pgTable('mail_configuration', {
   updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
   updatedAt: date('updated_at').notNull().defaultNow(),
 });
+
+export const cmsResource = pgTable(
+  'cms_resource',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    tournamentId: uuid('tournament_id').references(() => tournament.id),
+    kind: text('kind').notNull(),
+    key: text('key').notNull(),
+    draft: jsonb('draft').$type<Record<string, unknown>>().notNull(),
+    published: jsonb('published').$type<Record<string, unknown>>(),
+    state: text('state').notNull().default('draft'),
+    revision: integer('revision').notNull().default(1),
+    publishedRevision: integer('published_revision'),
+    order: integer('sort_order').notNull().default(0),
+    review: jsonb('review').$type<string[]>().notNull().default([]),
+    aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
+    deletedAt: date('deleted_at'),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('cms_resource_key').on(t.editionId, t.kind, t.key),
+    index('cms_publication').on(t.editionId, t.kind, t.state),
+    check('cms_state', sql`${t.state} in ('draft','published','archived')`),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+  ],
+);
+export const cmsRoute = pgTable(
+  'cms_route',
+  {
+    kind: text('kind').notNull(),
+    scopeId: uuid('scope_id').notNull(),
+    slug: text('slug').notNull(),
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => cmsResource.id),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.scopeId, t.slug] })],
+);
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    featuredEditionId: uuid('featured_edition_id').references(() => edition.id),
+    mailEditionId: uuid('mail_edition_id').references(() => edition.id),
+  },
+  (t) => [check('site_singleton', sql`${t.id}=1`)],
+);
+export const formVersion = pgTable(
+  'form_version',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tournamentId: uuid('tournament_id')
+      .notNull()
+      .references(() => tournament.id),
+    version: integer('version').notNull(),
+    state: text('state').notNull().default('draft'),
+    definition: jsonb('definition').$type<Record<string, unknown>>().notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('form_version_number').on(t.tournamentId, t.version),
+    check('form_state', sql`${t.state} in ('draft','published')`),
+  ],
+);
+export const mediaAsset = pgTable(
+  'media_asset',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    tournamentId: uuid('tournament_id').references(() => tournament.id),
+    key: text('storage_key').notNull().unique(),
+    thumbnailKey: text('thumbnail_key'),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    alt: jsonb('alt').$type<{ fr: string; en?: string }>().notNull(),
+    category: text('category').notNull(),
+    public: boolean('public').notNull().default(false),
+    approved: boolean('approved').notNull().default(false),
+    rightsReference: text('rights_reference'),
+    proofId: uuid('proof_id'),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('media_edition').on(t.editionId),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+  ],
+);
+export const mediaReference = pgTable(
+  'media_reference',
+  {
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => cmsResource.id, { onDelete: 'cascade' }),
+    mediaId: uuid('media_id')
+      .notNull()
+      .references(() => mediaAsset.id),
+  },
+  (t) => [primaryKey({ columns: [t.resourceId, t.mediaId] })],
+);
+export const cmsImport = pgTable('cms_import', {
+  key: text('key').primaryKey(),
+  createdAt: date('created_at').notNull().defaultNow(),
+});

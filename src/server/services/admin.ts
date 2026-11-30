@@ -12,8 +12,16 @@ export async function adminState(
   search = '',
   roleId?: string,
   status?: string,
+  pages: {
+    users?: number;
+    assignments?: number;
+    audit?: number;
+    auditSearch?: string;
+    assignmentSearch?: string;
+  } = {},
 ) {
   await authorize(actor, 'admin.read', { editionId });
+  const page = (n?: number) => (Number.isInteger(n) && n! > 0 && n! <= 100000 ? n! : 1);
   const db = getDb();
   const rights = await effectivePermissions(actor.user.id);
   const global = rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
@@ -99,7 +107,9 @@ export async function adminState(
       .from(s.user)
       .leftJoin(s.profile, eq(s.profile.userId, s.user.id))
       .where(and(...filter))
-      .limit(50);
+      .orderBy(s.user.id)
+      .limit(50)
+      .offset((page(pages.users) - 1) * 50);
     users = global
       ? rows
       : rows.map(({ id, firstName, lastName, nickname }) => ({
@@ -119,13 +129,31 @@ export async function adminState(
       tournamentId: s.roleAssignment.tournamentId,
     })
     .from(s.roleAssignment)
-    .where(global ? undefined : inArray(s.roleAssignment.editionId, scopes));
+    .where(
+      and(
+        global ? undefined : inArray(s.roleAssignment.editionId, scopes),
+        pages.assignmentSearch
+          ? sql`cast(${s.roleAssignment.userId} as text) like ${'%' + pages.assignmentSearch.replace(/[\\%_]/g, '\\$&') + '%'}`
+          : undefined,
+      ),
+    )
+    .orderBy(s.roleAssignment.id)
+    .limit(50)
+    .offset((page(pages.assignments) - 1) * 50);
   const audit = await db
     .select()
     .from(s.auditEvent)
-    .where(global ? undefined : inArray(s.auditEvent.editionId, scopes))
+    .where(
+      and(
+        global ? undefined : inArray(s.auditEvent.editionId, scopes),
+        pages.auditSearch
+          ? ilike(s.auditEvent.action, '%' + pages.auditSearch.replace(/[\\%_]/g, '\\$&') + '%')
+          : undefined,
+      ),
+    )
     .orderBy(desc(s.auditEvent.createdAt))
-    .limit(50);
+    .limit(50)
+    .offset((page(pages.audit) - 1) * 50);
   let stats: Record<string, number> | null = null;
   if (global) {
     const [counts] = await db

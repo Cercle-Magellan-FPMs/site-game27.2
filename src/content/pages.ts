@@ -232,8 +232,8 @@ export const pages: Record<string, PageContent> = {
       {
         title: p('Navigation', 'Browsing'),
         text: p(
-          'Aucun outil publicitaire, traceur analytique ou contenu tiers intégré n’est ajouté. Les polices et images sont servies localement. Un cookie game-language conserve votre choix de langue pendant un an. Les comptes de test utilisent aussi les cookies de session et de MFA sécurisés de Better Auth.',
-          'No advertising tools, analytics trackers or embedded third-party content are added. Fonts and images are served locally. A game-language cookie remembers your language choice for one year. Test accounts also use Better Auth’s secure session and MFA cookies.',
+          'Aucun outil publicitaire, traceur analytique ou contenu tiers intégré n’est ajouté. Les polices et images sont servies localement. Un cookie game-language conserve votre choix de langue pendant un an. Les comptes de la bêta utilisent aussi les cookies de session et de MFA sécurisés de Better Auth.',
+          'No advertising tools, analytics trackers or embedded third-party content are added. Fonts and images are served locally. A game-language cookie remembers your language choice for one year. Beta accounts also use Better Auth’s secure session and MFA cookies.',
         ),
       },
       {
@@ -246,8 +246,8 @@ export const pages: Record<string, PageContent> = {
       {
         title: p('Contact & futures données', 'Contact & future data'),
         text: p(
-          'Contact : FPMs.Magellan@umons.ac.be. La politique complète, les durées de conservation et les procédures d’exercice des droits devront être validées avant toute activation de collecte de données.',
-          'Contact: FPMs.Magellan@umons.ac.be. The full policy, retention periods and rights request procedures must be approved before any data collection is enabled.',
+          'Contact : FPMs.Magellan@umons.ac.be. La bêta collecte le nom, le prénom et l’email des comptes, ainsi que les champs de profil facultatifs renseignés. La politique complète, les durées de conservation et les procédures d’exercice des droits restent à finaliser.',
+          'Contact: FPMs.Magellan@umons.ac.be. The beta collects account names and email addresses, plus optional profile fields supplied by users. The full policy, retention periods and rights request procedures remain to be finalised.',
         ),
       },
     ],

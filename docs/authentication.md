@@ -28,7 +28,7 @@ L’envoi dépend de la configuration Gmail dans `/{lang}/admin/mail/`, accessib
 
 ## Premier superadministrateur
 
-Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. Le bootstrap exige un compte existant actif et vérifié. Le premier compte de cette bêta a été vérifié pendant l’initialisation privée avant le retrait de Mailpit. Pour les nouveaux comptes, configurer Gmail et utiliser les liens email natifs.
+Aucun compte administrateur par défaut, aucun bootstrap HTTP et aucun administrateur réel créé automatiquement. Faire valider l’identité avant toute attribution personnelle. Le bootstrap exige un compte existant actif et vérifié. Le premier compte de cette bêta a été vérifié pendant l’initialisation privée avant le retrait de Mailpit. Gmail est désormais configuré ; les nouveaux comptes utilisent les liens email natifs.
 
 ```sh
 npm run admin -- prepare-bootstrap --output /private/path/bootstrap.token
@@ -53,3 +53,7 @@ Pour la passation : vérifier l’identité du successeur, lui faire vérifier s
 ## Suppression
 
 La demande authentifiée et réauthentifiée désactive le compte et révoque ses sessions immédiatement. Elle conserve `deletionRequestedAt` pour traitement par le responsable selon la politique de conservation encore à valider. Aucune suppression définitive ou durée légale inventée. Un superadmin doit transférer ses accès avant de demander sa suppression.
+
+## Conservation en phase 3
+
+Le CMS ne recrée ni comptes, ni sessions, ni enrôlements MFA. La bêta reste ouverte à toutes les adresses selon les paramètres autorisés, sans code ni liste. La vérification automatique au clic et les contrôles de réauthentification sont conservés. Le choix de l’édition mise en avant ne change pas le Gmail utilisé pour les emails de comptes : l’activation d’une autre configuration est explicite dans le panel Emails. Les nouvelles fonctions CMS exigent les mêmes preuves MFA côté serveur ; aucun lien de prévisualisation ne contourne ces contrôles.

@@ -2,13 +2,22 @@
 import Layout from '../../layouts/Layout.astro';
 import TournamentCards from '../../components/TournamentCards.astro';
 import { isLanguage, t, ui } from '../../lib/i18n';
-import { getPage } from '../../content/pages';
+import CmsItems from '../../components/CmsItems.astro';
 import { contentRepository } from '../../lib/content-repository';
 const lang = Astro.params.lang;
 if (!isLanguage(lang)) return new Response(null, { status: 404 });
 const section = Astro.params.section!;
-const special = ['tournois', 'archives', 'galerie', 'resultats', 'faq', 'design-system'];
-const page = getPage(section, lang);
+const special = [
+  'tournois',
+  'archives',
+  'galerie',
+  'resultats',
+  'faq',
+  'design-system',
+  'annonces',
+];
+const edition = await contentRepository.getFeaturedEdition();
+const page = await contentRepository.getPage(section, lang);
 const titles: Record<string, string> = {
   tournois: ui[lang].tournaments,
   archives: ui[lang].archives,
@@ -19,65 +28,126 @@ const titles: Record<string, string> = {
 };
 if (!page && !special.includes(section)) Astro.response.status = 404;
 const title = page?.title || titles[section] || t(lang, 'Page introuvable', 'Page not found');
-const edition = await contentRepository.getFeaturedEdition();
 const items = edition ? await contentRepository.listTournaments(edition.id) : [];
-const faqs = [
-  [
-    t(lang, 'Faut-il être étudiant pour venir ?', 'Do I have to be a student?'),
-    t(
-      lang,
-      'Non, le GAME est ouvert à tous, étudiants ou non. Les conditions détaillées de participation seront publiées après validation.',
-      'No, GAME welcomes students and non-students. Detailed participation conditions will be published after approval.',
-    ),
-  ],
-  [
-    t(lang, 'Dois-je participer à un tournoi ?', 'Do I have to enter a tournament?'),
-    t(
-      lang,
-      'Non. Le jeu libre, Minecraft et les consoles font aussi partie du GAME.',
-      'No. Free play, Minecraft and consoles are also part of GAME.',
-    ),
-  ],
-  [
-    t(lang, 'Faut-il apporter son matériel ?', 'Should I bring my equipment?'),
-    t(
-      lang,
-      'Oui, apportez votre matériel de jeu et de quoi dormir sur place. Les consignes détaillées sont à annoncer.',
-      'Yes, bring your gaming setup and what you need to sleep on site. Detailed instructions are to be announced.',
-    ),
-  ],
-  [
-    t(lang, 'Quel est le prix ?', 'How much does it cost?'),
-    t(
-      lang,
-      'Le tarif et les modalités de paiement sont à annoncer. Aucun paiement n’est disponible sur ce site.',
-      'The price and payment arrangements are to be announced. No payments are available on this website.',
-    ),
-  ],
-  [
-    t(lang, 'Comment s’inscrire ?', 'How do I register?'),
-    t(
-      lang,
-      'Les inscriptions de cette plateforme ne sont pas encore ouvertes. Les modalités seront annoncées ici et sur les canaux officiels.',
-      'Registration on this platform is not open yet. Details will be announced here and on the official channels.',
-    ),
-  ],
-];
+const faqs = section === 'faq' ? page?.blocks.map((b) => [b.title, b.text]) || [] : [];
+const kinds: Record<string, string> = {
+  activites: 'activity',
+  programme: 'schedule',
+  partenaires: 'sponsor',
+  resultats: 'result',
+  annonces: 'announcement',
+};
+const extra =
+  edition && kinds[section] ? await contentRepository.items(kinds[section], edition.id) : [];
+if (section === 'programme')
+  extra.sort((a, b) => Date.parse(a.start || '') - Date.parse(b.start || ''));
+const archives = section === 'archives' ? await contentRepository.listArchivedEditions() : [];
+const photos = edition && section === 'galerie' ? await contentRepository.photos(edition.id) : [];
 ---
 
-<Layout lang={lang} title={title}>
+<Layout edition={edition} lang={lang} title={title} description={page?.intro}>
   <header class="page-header">
-    <p class="eyebrow">GAME 27 / {titles[section] || t(lang, 'INFORMATIONS', 'INFORMATION')}</p>
+    <p class="eyebrow">
+      {edition?.name || 'GAME'} / {titles[section] || t(lang, 'INFORMATIONS', 'INFORMATION')}
+    </p>
     <h1>{title}</h1>
     {page && <p class="intro">{page.intro}</p>}
+    {page?.missing && <p class="notice">Translation missing — French content</p>}
   </header>
   <section class="page-content">
-    {page && (
+    {page?.image && (
+      <img
+        src={page.image}
+        alt={page.title}
+        width="640"
+        height="360"
+        style="max-width:100%;height:auto"
+      />
+    )}
+    {page?.documents.map((d) => (
+      <p>
+        <a class="text-link" href={d.url}>
+          {d.label[lang] || d.label.fr}
+        </a>
+      </p>
+    ))}
+    {page?.mediaIds.map((id) => (
+      <img
+        src={`/media/${id}`}
+        alt={page.title}
+        width="480"
+        height="320"
+        loading="lazy"
+        style="max-width:100%;height:auto"
+      />
+    ))}
+
+    {extra.length > 0 && (
+      <CmsItems items={extra.map((x) => ({ ...x, timezone: edition?.timezone }))} lang={lang} />
+    )}
+    {archives.length > 0 && (
+      <div class="info-grid">
+        {archives.map((e) => (
+          <article class="info-card">
+            <h2>
+              <a href={`/${lang}/editions/${e.slug}/`}>{e.name}</a>
+            </h2>
+            <p>{e.year}</p>
+          </article>
+        ))}
+      </div>
+    )}
+    {photos.length > 0 && (
+      <div class="info-grid">
+        {photos.map((m) => (
+          <img
+            src={`/media/${m.id}`}
+            alt={m.alt[lang] || m.alt.fr}
+            width="480"
+            height="320"
+            loading="lazy"
+            style="max-width:100%;height:auto"
+          />
+        ))}
+      </div>
+    )}
+    {section === 'participation' && edition && (
+      <article class="info-card">
+        <h2>{t(lang, 'Tarif', 'Price')}</h2>
+        <p>
+          {edition.priceCents === null
+            ? ui[lang].unknown
+            : edition.priceCents === 0
+              ? t(lang, 'Gratuit', 'Free')
+              : new Intl.NumberFormat(lang, {
+                  style: 'currency',
+                  currency: edition.currency,
+                }).format(edition.priceCents / 100)}
+        </p>
+        <p>{ui[lang].soon}</p>
+        {[
+          'visitorConditions',
+          'participationConditions',
+          'minorsConditions',
+          'reception',
+          'food',
+          'lodging',
+          'equipment',
+          'cancellation',
+          'rules',
+        ].map((key) => {
+          const value = (edition as any)[key];
+          return value?.fr && <p style="white-space:pre-wrap">{value[lang] || value.fr}</p>;
+        })}
+      </article>
+    )}
+
+    {page && section !== 'faq' && (
       <div class="info-grid">
         {page.blocks.map((b) => (
           <article class="info-card">
             <h2>{b.title}</h2>
-            <p>{b.text}</p>
+            <p style="white-space:pre-wrap">{b.text}</p>
           </article>
         ))}
       </div>
@@ -92,43 +162,46 @@ const faqs = [
             'Rules, times and prizes will be detailed on each tournament page.',
           )}
         </p>
-        <TournamentCards lang={lang} items={items} />
+        <TournamentCards lang={lang} items={items} editionSlug={edition?.slug} />
       </>
     )}
-    {['archives', 'galerie', 'resultats'].includes(section) && (
-      <div class="empty-state">
-        <p class="eyebrow">{t(lang, 'LES SOUVENIRS DU GAME', 'GAME MEMORIES')}</p>
-        <h2>
-          {t(
-            lang,
-            'La suite s’écrit aussi avec nos archives.',
-            'Our history is part of what comes next.',
-          )}
-        </h2>
-        <p>
-          {section === 'galerie'
-            ? t(
-                lang,
-                'Les photos seront ajoutées après vérification de leurs autorisations de publication.',
-                'Photos will be added after their publication permissions have been verified.',
-              )
-            : section === 'resultats'
+    {['archives', 'galerie', 'resultats'].includes(section) &&
+      !extra.length &&
+      !archives.length &&
+      !photos.length && (
+        <div class="empty-state">
+          <p class="eyebrow">{t(lang, 'LES SOUVENIRS DU GAME', 'GAME MEMORIES')}</p>
+          <h2>
+            {t(
+              lang,
+              'La suite s’écrit aussi avec nos archives.',
+              'Our history is part of what comes next.',
+            )}
+          </h2>
+          <p>
+            {section === 'galerie'
               ? t(
                   lang,
-                  'Aucun résultat historique vérifié n’est encore publié sur cette plateforme.',
-                  'No verified historical results have been published on this platform yet.',
+                  'Les photos seront ajoutées après vérification de leurs autorisations de publication.',
+                  'Photos will be added after their publication permissions have been verified.',
                 )
-              : t(
-                  lang,
-                  'Les anciennes éditions seront ajoutées lorsque leurs contenus auront été vérifiés.',
-                  'Past editions will be added once their content has been verified.',
-                )}
-        </p>
-        <a class="text-link" href={`/${lang}/editions/game-27/`}>
-          {t(lang, 'Découvrir le GAME 27', 'Discover GAME 27')}
-        </a>
-      </div>
-    )}
+              : section === 'resultats'
+                ? t(
+                    lang,
+                    'Aucun résultat historique vérifié n’est encore publié sur cette plateforme.',
+                    'No verified historical results have been published on this platform yet.',
+                  )
+                : t(
+                    lang,
+                    'Les anciennes éditions seront ajoutées lorsque leurs contenus auront été vérifiés.',
+                    'Past editions will be added once their content has been verified.',
+                  )}
+          </p>
+          <a class="text-link" href={`/${lang}/editions/${edition?.slug || ''}/`}>
+            {t(lang, `Découvrir ${edition?.name || 'GAME'}`, `Discover ${edition?.name || 'GAME'}`)}
+          </a>
+        </div>
+      )}
     {section === 'faq' && (
       <div class="prose">
         {faqs.map(([q, a]) => (
@@ -141,10 +214,10 @@ const faqs = [
     )}
     {section === 'contact' && (
       <div class="button-row" style="margin-top:2rem">
-        <a class="button" href="mailto:FPMs.Magellan@umons.ac.be">
+        <a class="button" href={`mailto:${edition?.contactEmail || ''}`}>
           {t(lang, 'Envoyer un email', 'Send an email')}
         </a>
-        <a class="button outline" href="https://discord.gg/mDAS3zDqFe">
+        <a class="button outline" href={edition?.discord || `/${lang}/contact/`}>
           Discord
         </a>
       </div>

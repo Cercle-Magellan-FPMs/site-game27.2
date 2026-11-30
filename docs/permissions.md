@@ -1,4 +1,4 @@
-# Autorisations — phase 2
+# Autorisations — phases 2 et 3
 
 Les attributions sont dynamiques, additives et vérifiées côté serveur. Les noms sont lisibles ; ils ne constituent jamais la décision de sécurité. Les UUID d’édition et de tournoi sont résolus avant contrôle.
 
@@ -7,7 +7,7 @@ Les attributions sont dynamiques, additives et vérifiées côté serveur. Les n
 | user                   | Compte propre               | Profil, sécurité, sessions et demande de suppression ; aucun accès administratif.                                                          |
 | superadmin             | Plateforme                  | Panel global, utilisateurs, attributions de comité/superadmin et tournoi, audit.                                                           |
 | comitee                | Édition attribuée           | Recherche minimale d’utilisateurs et attribution/retrait des responsables des seuls tournois de cette édition ; audit limité au périmètre. |
-| resp-tournament-[slug] | Tournoi UUID + édition UUID | Consultation administrative de son tournoi ; gestion de contenu prévue en phase 3. Aucun droit de gestion de permissions.                  |
+| resp-tournament-[slug] | Tournoi UUID + édition UUID | Contenu, paramètres, programme, médias et formulaires de son tournoi. Aucun droit de gestion de permissions.                               |
 
 Un capitaine d’équipe reste une future permission métier, pas un rôle administratif.
 
@@ -22,9 +22,9 @@ Un capitaine d’équipe reste une future permission métier, pas un rôle admin
 - La désactivation, la révocation administrative, la réinitialisation MFA et les mutations de permissions sont transactionnelles et auditées. Aucun secret dans l’audit.
 - Le dernier superadmin actif est protégé contre retrait/désactivation ; les opérations administratives sur son propre compte sont limitées.
 
-## Création future des tournois
+## Création des tournois
 
-`ensureTournamentRole` prépare un rôle dynamique lié à l’UUID du tournoi et ses permissions minimales. L’administration complète de création des tournois reste en phase 3 ; elle devra créer tournoi et groupe associé dans une transaction commune.
+`ensureTournamentRole` crée le rôle dynamique lié à l’UUID du tournoi dans la même transaction que sa création. Les nouveaux groupes n’ont aucun membre ; le comité attribue ensuite plusieurs responsables depuis Permissions.
 
 ## Tests
 
@@ -32,4 +32,14 @@ Les tests d’intégration PostgreSQL vérifient les services et les routes HTTP
 
 ## Emails Gmail
 
-`mail.manage` est accordé au rôle `comitee` uniquement dans ses attributions d’édition et au `superadmin` au niveau plateforme. Les responsables de tournoi n’obtiennent pas cette permission. GET/POST du SMTP résolvent l’UUID d’édition et recontrôlent ces attributions ; les mutations imposent également MFA vérifiée et réauthentification récente. Un retrait prend effet dès la requête suivante. La configuration d’une autre édition ne change pas le transport de l’édition actuellement mise en avant. Les actions `mail.configured` et `mail.tested` portent l’UUID d’édition et l’auteur, jamais le secret ou l’adresse Google.
+`mail.manage` est accordé au rôle `comitee` uniquement dans ses attributions d’édition et au `superadmin` au niveau plateforme. Les responsables de tournoi n’obtiennent pas cette permission. GET/POST du SMTP résolvent l’UUID d’édition et recontrôlent ces attributions ; les mutations imposent également MFA vérifiée et réauthentification récente. Un retrait prend effet dès la requête suivante. La configuration d’une autre édition ne change pas le transport de comptes actif. Le changement explicite utilise mail.manage et site.manage sur l’édition choisie. Les actions `mail.configured` et `mail.tested` portent l’UUID d’édition et l’auteur, jamais le secret ou l’adresse Google.
+
+## Permissions CMS
+
+`edition.manage`, `edition.finance` et `site.manage` sont accordées au comité dans ses éditions ; `tournament.manage`, `content.manage`, `content.publish`, `media.manage`, `media.publish`, `form.manage` couvrent les ressources permises par son attribution. Un responsable ne reçoit que ces dernières permissions dans son tournoi. Aucun accès au prix général, aux autres tournois, à la création de tournois ou aux attributions de rôles.
+
+Créer ou dupliquer une édition exige explicitement `edition.create` au niveau plateforme. Le rôle spécialisé **edition-creator** porte uniquement cette permission et ne donne accès à aucune ancienne édition. Seul le superadmin l’attribue, à un membre du comité. Le créateur reçoit une nouvelle attribution comité pour la seule édition créée ; les attributions de l’édition source ne sont jamais copiées.
+
+Toute écriture exige MFA effective et réauthentification récente. La publication exige content.publish ; l’approbation des médias exige media.publish et une référence de droits. Un changement de frais de tournoi annule son approbation, réaccordée uniquement par le comité. Contrôles serveur identiques pour les accès directs API et les prévisualisations ; les médias privés n’acceptent pas une simple connaissance de leur UUID.
+
+Créations, duplication, publications, archivage, prix, réglages, versions de formulaires, médias et permissions sont audités sans copie intégrale du contenu ou des coordonnées.

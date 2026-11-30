@@ -3,9 +3,7 @@ import { symmetricDecrypt } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { backendConfig } from '../config';
 import { getDb } from '../db';
-import { mailConfiguration } from '../db/schema';
-import { resourceIds } from '../db/resource-ids';
-import { contentRepository } from '../../lib/content-repository';
+import { mailConfiguration, siteSettings } from '../db/schema';
 export function smtpEncryptionKey() {
   const key = process.env.SMTP_SETTINGS_SECRET;
   if (!key || key.length < 32) throw new Error('SMTP settings encryption unavailable');
@@ -25,8 +23,11 @@ export function gmailTransport(accountEmail: string, password: string) {
   });
 }
 export async function activeMailEditionId() {
-  const edition = await contentRepository.getFeaturedEdition();
-  return edition ? resourceIds[edition.id as keyof typeof resourceIds] : undefined;
+  const [settings] = await getDb()
+    .select({ id: siteSettings.mailEditionId })
+    .from(siteSettings)
+    .where(eq(siteSettings.id, 1));
+  return settings?.id || undefined;
 }
 async function activeSettings() {
   if (!process.env.SMTP_SETTINGS_SECRET) return undefined;

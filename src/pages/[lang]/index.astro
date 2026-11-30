@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import CmsItems from '../../components/CmsItems.astro';
 import TournamentCards from '../../components/TournamentCards.astro';
 import { isLanguage, t, ui } from '../../lib/i18n';
 import { contentRepository } from '../../lib/content-repository';
@@ -8,9 +9,20 @@ if (!isLanguage(lang)) return Astro.redirect('/fr/404');
 const edition = await contentRepository.getFeaturedEdition();
 if (!edition) return new Response('No published edition', { status: 503 });
 const items = await contentRepository.listTournaments(edition.id);
+const copy = (p: { fr: string; en?: string }) => p[lang] || p.fr;
+const dateFormat = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-BE' : 'en-GB', {
+  dateStyle: 'medium',
+  timeZone: edition.timezone,
+});
+const timeFormat = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-BE' : 'en-GB', {
+  timeStyle: 'short',
+  timeZone: edition.timezone,
+});
+const announcements = await contentRepository.items('announcement', edition.id);
+const titleWords = (copy(edition.heroTitle) || edition.name).split(/\s+/);
 ---
 
-<Layout lang={lang} title={ui[lang].home}>
+<Layout edition={edition} lang={lang} title={ui[lang].home}>
   <section class="hero">
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
@@ -19,22 +31,14 @@ const items = await contentRepository.listTournaments(edition.id);
         {t(lang, 'LA LAN DU CERCLE MAGELLAN', 'THE CERCLE MAGELLAN LAN')}
       </p>
       <h1>
-        PRESS
+        {titleWords[0]}
         <br />
-        <span>START.</span>
+        <span>{titleWords.slice(1).join(' ')}</span>
       </h1>
-      <p class="hero-lead">
-        {t(lang, 'Ton setup. Ton équipe.', 'Your setup. Your team.')}
-        <br />
-        {t(lang, 'Tout un week-end à jouer.', 'A whole weekend to play.')}
+      <p class="hero-lead" style="white-space:pre-line">
+        {copy(edition.heroLead)}
       </p>
-      <p class="hero-description">
-        {t(
-          lang,
-          'Le GAME revient à Mons pour sa 27e édition. Compétition ou jeu libre, retrouve la communauté et fais partie de l’aventure.',
-          'GAME returns to Mons for its 27th edition. Compete or play for fun, meet the community and join the adventure.',
-        )}
-      </p>
+      <p class="hero-description">{copy(edition.heroDescription)}</p>
       <div class="button-row">
         <a class="button" href={`/${lang}/tournois/`}>
           {ui[lang].discover}
@@ -47,20 +51,20 @@ const items = await contentRepository.listTournaments(edition.id);
     </div>
     <div class="poster-wrap">
       <div class="poster-label" aria-hidden="true">
-        GAME 27 / 2027
+        {edition.name} / {edition.year}
       </div>
-      <img
-        class="poster"
-        src={edition.poster}
-        width="864"
-        height="1080"
-        alt={t(
-          lang,
-          'Affiche officielle GAME 27, LAN party du 5 au 7 mars 2027',
-          'Official GAME 27 poster, LAN party from 5 to 7 March 2027',
-        )}
-        fetchpriority="high"
-      />
+      {edition.poster ? (
+        <img
+          class="poster"
+          src={edition.poster}
+          width="864"
+          height="1080"
+          alt={edition.name}
+          fetchpriority="high"
+        />
+      ) : (
+        <div class="empty-state">{t(lang, 'Affiche à annoncer', 'Poster to be announced')}</div>
+      )}
       <span class="poster-sticker" aria-hidden="true">
         LET’S
         <br />
@@ -71,20 +75,20 @@ const items = await contentRepository.listTournaments(edition.id);
   <div class="event-strip">
     <div>
       <span class="eyebrow">{t(lang, 'QUAND', 'WHEN')}</span>
-      <strong>
-        05 — 07 <span>{t(lang, 'MARS', 'MARCH')} 2027</span>
-      </strong>
-      <small>{t(lang, 'Vendredi 18 h → dimanche 17 h', 'Friday 6 pm → Sunday 5 pm')}</small>
+      <strong>{dateFormat.formatRange(new Date(edition.start), new Date(edition.end))}</strong>
+      <small>
+        {timeFormat.format(new Date(edition.start))} → {timeFormat.format(new Date(edition.end))}
+      </small>
     </div>
     <div>
       <span class="eyebrow">{t(lang, 'OÙ', 'WHERE')}</span>
-      <strong>MONS, BE</strong>
-      <small>{edition.venue[lang]}</small>
+      <strong>{edition.name}</strong>
+      <small>{copy(edition.venue)}</small>
     </div>
     <div class="countdown" data-start={edition.start} data-end={edition.end} data-lang={lang}>
       <span class="eyebrow">{t(lang, 'RENDEZ-VOUS DANS', 'SEE YOU IN')}</span>
-      <strong data-countdown>{t(lang, 'Le 5 mars à 18 h', '5 March at 6 pm')}</strong>
-      <small>Europe/Brussels</small>
+      <strong data-countdown>{dateFormat.format(new Date(edition.start))}</strong>
+      <small>{edition.timezone}</small>
     </div>
   </div>
   <section class="section">
@@ -103,55 +107,49 @@ const items = await contentRepository.listTournaments(edition.id);
         {t(lang, 'À chacun sa façon de jouer.', 'Everyone has their own way to play.')}
       </p>
     </div>
-    <TournamentCards lang={lang} items={items} />
+    <TournamentCards lang={lang} items={items} editionSlug={edition.slug} />
   </section>
-  <section class="freeplay section">
-    <div class="pixel-mark" aria-hidden="true">
-      ✚
-    </div>
-    <div>
-      <p class="eyebrow">{t(lang, 'PAS BESOIN DE CLASSEMENT', 'NO RANK REQUIRED')}</p>
-      <h2>{t(lang, 'Juste envie de jouer ?', 'Just here to play?')}</h2>
-      <p>
-        {t(
-          lang,
-          'Minecraft, zone libre, consoles et animations : le GAME se vit aussi en dehors des tournois. Viens avec tes amis, ton matériel et ta bonne humeur.',
-          'Minecraft, free play, consoles and activities: there’s more to GAME than tournaments. Bring your friends, your setup and your enthusiasm.',
-        )}
-      </p>
-      <a class="button outline" href={`/${lang}/activites/`}>
-        {ui[lang].activities}
-      </a>
-    </div>
-  </section>
-  <section class="section community">
-    <div>
-      <p class="eyebrow">
-        {t(lang, 'PAR DES ÉTUDIANTS, POUR TOUT LE MONDE', 'STUDENT RUN, OPEN TO EVERYONE')}
-      </p>
-      <h2>
-        {t(lang, 'Une LAN.', 'One LAN.')}
-        <br />
-        <span class="accent">{t(lang, 'Toute une communauté.', 'A whole community.')}</span>
-      </h2>
-    </div>
-    <div>
-      <p>
-        {t(
-          lang,
-          'Depuis ses premières éditions, le GAME rassemble les passionnés autour du plaisir de jouer ensemble. Le Cercle Magellan, cercle informatique de la Faculté Polytechnique de Mons, vous accueille pour un week-end ouvert à tous, étudiants ou non.',
-          'GAME brings gaming enthusiasts together to share the fun of playing in the same room. Cercle Magellan, the computing society of the Faculté Polytechnique de Mons, welcomes everyone, students and non-students alike.',
-        )}
-      </p>
-      <a class="text-link" href={`/${lang}/a-propos/`}>
-        {t(lang, 'Rencontrer le Magellan', 'Meet Magellan')}
-      </a>
-    </div>
-  </section>
+  {(edition.freeplayTitle.fr || edition.freeplayText.fr) && (
+    <section class="freeplay section">
+      <div class="pixel-mark" aria-hidden="true">
+        ✚
+      </div>
+      <div>
+        <p class="eyebrow">{t(lang, 'PAS BESOIN DE CLASSEMENT', 'NO RANK REQUIRED')}</p>
+        <h2>{copy(edition.freeplayTitle) || ui[lang].activities}</h2>
+        <p>{copy(edition.freeplayText)}</p>
+        <a class="button outline" href={`/${lang}/activites/`}>
+          {ui[lang].activities}
+        </a>
+      </div>
+    </section>
+  )}
+  {(edition.communityTitle.fr || edition.communityText.fr) && (
+    <section class="section community">
+      <div>
+        <p class="eyebrow">
+          {t(lang, 'PAR DES ÉTUDIANTS, POUR TOUT LE MONDE', 'STUDENT RUN, OPEN TO EVERYONE')}
+        </p>
+        <h2>{copy(edition.communityTitle) || edition.name}</h2>
+      </div>
+      <div>
+        <p>{copy(edition.communityText)}</p>
+        <a class="text-link" href={`/${lang}/a-propos/`}>
+          {t(lang, 'Rencontrer le Magellan', 'Meet Magellan')}
+        </a>
+      </div>
+    </section>
+  )}
+  {announcements.length > 0 && (
+    <section class="section">
+      <h2>{t(lang, 'Annonces', 'Announcements')}</h2>
+      <CmsItems items={announcements} lang={lang} />
+    </section>
+  )}
   <section class="cta-band">
     <p class="eyebrow">{t(lang, 'ON SE RETROUVE SUR DISCORD ?', 'MEET US ON DISCORD?')}</p>
     <h2>{t(lang, 'La partie commence ensemble.', 'Every game starts together.')}</h2>
-    <a class="button" href="https://discord.gg/mDAS3zDqFe">
+    <a class="button" href={edition.discord || `/${lang}/contact/`}>
       {t(lang, 'Rejoindre le Discord', 'Join Discord')}
     </a>
   </section>

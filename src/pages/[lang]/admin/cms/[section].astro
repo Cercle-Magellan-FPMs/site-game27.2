@@ -1,0 +1,66 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { accessible } from '../../../../server/cms/service';
+import { isLanguage, t } from '../../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const sections = [
+  'editions',
+  'general',
+  'tournaments',
+  'pages',
+  'activities',
+  'schedule',
+  'sponsors',
+  'faq',
+  'media',
+  'announcements',
+];
+const section = Astro.params.section!;
+if (!sections.includes(section)) return new Response(null, { status: 404 });
+let context;
+try {
+  context = await accessible(Astro.locals.principal!);
+} catch {
+  Astro.response.status = 403;
+}
+const requested =
+  Astro.url.searchParams.get('editionId') || Astro.cookies.get('game-admin-edition')?.value;
+const editionId =
+  context?.editions.find((e) => e.id === requested)?.id || context?.editions[0]?.id || '';
+---
+
+<Layout lang={lang} title={t(lang, 'Gestion des contenus', 'Content management')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / CMS</p>
+    <h1>{t(lang, 'Gestion des contenus', 'Content management')}</h1>
+    <p>
+      {t(
+        lang,
+        'Les brouillons restent privés. Une publication rend la version validée visible sans redéploiement.',
+        'Drafts remain private. Publishing makes the approved version visible without redeployment.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} />
+    {context ? (
+      <div data-cms data-section={section} data-edition-id={editionId}>
+        <p role="status" data-cms-feedback></p>
+        <div data-cms-toolbar></div>
+        <div data-cms-list></div>
+        <div data-cms-editor></div>
+      </div>
+    ) : (
+      <p class="notice">
+        {t(
+          lang,
+          'Accès refusé. Vérifiez votre MFA et vos attributions.',
+          'Access denied. Check MFA and role assignments.',
+        )}
+      </p>
+    )}
+  </section>
+  <script src="../../../../scripts/cms.ts"></script>
+</Layout>

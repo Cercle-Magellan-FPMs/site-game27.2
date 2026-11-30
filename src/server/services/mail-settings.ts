@@ -48,7 +48,12 @@ export async function mailSettings(actor: Principal, editionId: string) {
     })
     .from(s.mailConfiguration)
     .where(eq(s.mailConfiguration.editionId, editionId));
+  const [routing] = await getDb()
+    .select({ id: s.siteSettings.mailEditionId })
+    .from(s.siteSettings)
+    .where(eq(s.siteSettings.id, 1));
   return {
+    active: routing?.id === editionId,
     configured: !!row,
     configuration: row || null,
     encryptionReady: (process.env.SMTP_SETTINGS_SECRET?.length || 0) >= 32,
@@ -127,4 +132,40 @@ export async function testMailSettings(actor: Principal, editionId: string) {
   await getDb()
     .insert(s.auditEvent)
     .values({ actorId: actor.user.id, action: 'mail.tested', resourceId: editionId, editionId });
+}
+
+export async function activateMailSettings(actor: Principal, editionId: string) {
+  await permit(actor, editionId, true);
+  await authorize(actor, 'site.manage', { editionId });
+  await limit('smtp-activate:' + actor.user.id, 3);
+  const [row] = await getDb()
+    .select()
+    .from(s.mailConfiguration)
+    .where(eq(s.mailConfiguration.editionId, editionId));
+  if (!row) throw new AccessError('SMTP_NOT_CONFIGURED', 400);
+  const transport = gmailTransport(
+    row.accountEmail,
+    await symmetricDecrypt({ key: smtpEncryptionKey(), data: row.passwordCiphertext }),
+  );
+  try {
+    await transport.verify();
+  } catch {
+    throw new AccessError('SMTP_CONNECTION_FAILED', 400);
+  } finally {
+    transport.close();
+  }
+  await getDb().transaction(async (tx) => {
+    await tx
+      .update(s.siteSettings)
+      .set({ mailEditionId: editionId })
+      .where(eq(s.siteSettings.id, 1));
+    await tx
+      .insert(s.auditEvent)
+      .values({
+        actorId: actor.user.id,
+        action: 'mail.routing-changed',
+        resourceId: editionId,
+        editionId,
+      });
+  });
 }

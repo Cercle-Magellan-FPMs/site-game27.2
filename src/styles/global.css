@@ -951,3 +951,112 @@ input[type='hidden'] {
 [hidden] {
   display: none !important;
 }
+.admin-navigation {
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+}
+.cms-editor {
+  max-width: 900px;
+}
+.cms-editor fieldset,
+.cms-array-item {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+}
+.cms-editor textarea,
+.admin-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  padding: 0.8rem;
+  background: var(--surface);
+  color: var(--paper);
+  font: inherit;
+  border: 1px solid #64748b;
+}
+.cms-editor textarea:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+[data-cms-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+[data-cms-toolbar] label {
+  display: grid;
+  gap: 0.5rem;
+}
+[data-cms-toolbar] input,
+[data-cms-toolbar] select,
+[data-cms-list] input,
+[data-cms-list] select,
+[data-form-builder] input,
+[data-form-builder] select,
+[data-form-builder] textarea {
+  max-width: 100%;
+  padding: 0.6rem;
+  background: var(--surface);
+  color: var(--paper);
+  font: inherit;
+  border: 1px solid #64748b;
+}
+[data-form-builder] label {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+[data-form-builder] fieldset {
+  padding: 1rem;
+  min-width: 0;
+}
+[data-cms-list] img {
+  height: auto;
+  object-fit: contain;
+}
+.tournament-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.game-art span {
+  font-size: clamp(1.2rem, 3vw, 2.5rem);
+}
+
+.admin-menu {
+  margin: 1rem 0;
+}
+.admin-menu summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  color: var(--primary);
+}
+.cms-media-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.8rem;
+}
+.cms-media-card label {
+  display: grid;
+  gap: 0.4rem;
+}
+.cms-media-card input:not([type='checkbox']),
+.cms-media-card select {
+  width: 100%;
+  min-width: 0;
+}
+.cms-media-card input[type='checkbox'] {
+  justify-self: start;
+}
+.cms-media-card a {
+  overflow-wrap: anywhere;
+}
+.cms-media-card p {
+  margin: 0;
+}

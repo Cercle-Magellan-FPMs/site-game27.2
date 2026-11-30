@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { SMTPServer } from 'smtp-server';
@@ -27,11 +30,13 @@ const inbox = createServer((_req, res) => {
   res.end(JSON.stringify(messages));
 });
 inbox.listen(18026, '127.0.0.1');
+const mediaFolder = await mkdtemp(join(tmpdir(), 'game-browser-media-'));
 const child = spawn(process.execPath, ['dist/server/entry.mjs'], {
   stdio: 'inherit',
   env: {
     ...process.env,
     DATABASE_URL: process.env.TEST_DATABASE_URL,
+    MEDIA_STORAGE_DIR: mediaFolder,
     BETTER_AUTH_SECRET: randomBytes(48).toString('base64url'),
     BETTER_AUTH_URL: 'http://127.0.0.1:4321',
     APP_ENV: 'test',
@@ -51,7 +56,8 @@ function stop() {
 }
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
-child.on('exit', (code) => {
+child.on('exit', async (code) => {
+  await rm(mediaFolder, { recursive: true, force: true });
   smtp.close();
   inbox.close();
   process.exitCode = code || 0;

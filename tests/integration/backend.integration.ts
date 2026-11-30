@@ -1,3 +1,11 @@
+import * as cms from '../../src/server/cms/service';
+import * as cmsMedia from '../../src/server/cms/media';
+import { importCms } from '../../src/server/cms/import';
+import { postgresContentRepository as repo } from '../../src/server/cms/repository';
+import { GET as cmsGet, POST as cmsPost } from '../../src/pages/api/cms/[action]';
+import { GET as mediaGet } from '../../src/pages/media/[id]';
+import sharp from 'sharp';
+import { mkdtemp, rm } from 'node:fs/promises';
 import * as smtpModule from '../../src/server/notifications/transport';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { tmpdir } from 'node:os';
@@ -157,7 +165,12 @@ async function root() {
   await enableMfa(a.c);
   return { ...a, p: await a.c.principal() };
 }
+let cmsFolder = '';
 beforeAll(async () => {
+  cmsFolder = await mkdtemp(join(tmpdir(), 'game-cms-test-'));
+  process.env.MEDIA_STORAGE_DIR = cmsFolder;
+  process.env.PDF_BIN_DIR = process.env.PDF_BIN_DIR || '/opt/homebrew/bin';
+  if (process.env.CI) delete process.env.PDF_BIN_DIR;
   const databaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
   if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith('/game_test'))
     throw new Error('An isolated real PostgreSQL database named game_test is required');
@@ -182,14 +195,16 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await getPool().query(
-    'TRUNCATE app_user, audit_event, auth_verification, auth_rate_limit CASCADE',
+    'TRUNCATE app_user, audit_event, auth_verification, auth_rate_limit, cms_resource, cms_route, cms_import, media_asset, media_reference, site_settings, form_version CASCADE',
   );
+  await getDb().transaction(importCms);
   mails.length = 0;
 });
 afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {
   await new Promise<void>((resolve) => smtp.close(() => resolve()));
   await closePool();
+  if (cmsFolder) await rm(cmsFolder, { recursive: true, force: true });
 });
 describe('native authentication with real PostgreSQL and SMTP', () => {
   it('creates only a standard role, requires verification and consumes each email link once', async () => {
@@ -698,5 +713,488 @@ describe('edition Gmail settings', () => {
       );
     await removeRole(r.p, assignment.id);
     expect((await c.c.admin('mail-test', { editionId })).status).toBe(403);
+  });
+});
+
+const baseEdition = () => ({
+  name: 'Fictional edition',
+  year: 2028,
+  slug: 'fixture-' + randomUUID(),
+  description: { fr: 'Description fictive', en: '' },
+  start: '2028-03-03T18:00:00+01:00',
+  end: '2028-03-05T17:00:00+01:00',
+  timezone: 'Europe/Brussels',
+  venue: { fr: 'Salle de test', en: 'Test venue' },
+  address: 'Fictional test address',
+});
+async function cmsHttp(
+  c: Client,
+  action: string,
+  data?: unknown,
+  query: Record<string, string> = {},
+) {
+  const request = new Request(origin + '/api/cms/' + action + '?' + new URLSearchParams(query), {
+    method: data ? 'POST' : 'GET',
+    headers: c.headers(),
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  return (data ? cmsPost : cmsGet)({
+    request,
+    params: { action },
+    url: new URL(request.url),
+  } as never);
+}
+async function fixtureEdition(actor: Awaited<ReturnType<typeof root>>, published = false) {
+  let row = await cms.createResource(actor.p, { kind: 'edition', data: baseEdition() });
+  if (published) row = await cms.transition(actor.p, row.id, 'publish', row.revision);
+  return row;
+}
+describe('CMS services and HTTP isolation', () => {
+  it('imports once, preserves UUIDs and never overwrites an edit or resurrects a deleted page', async () => {
+    const r = await root();
+    const [original] = await getDb()
+      .select()
+      .from(s.cmsResource)
+      .where(and(eq(s.cmsResource.kind, 'page'), eq(s.cmsResource.key, 'infos')));
+    const changed = await cms.saveResource(
+      r.p,
+      original.id,
+      { ...original.draft, title: { fr: 'Edited in CMS', en: '' } },
+      original.revision,
+    );
+    await getDb().transaction(importCms);
+    expect((await cms.resource(r.p, original.id)).draft.title).toEqual({
+      fr: 'Edited in CMS',
+      en: '',
+    });
+    await cms.transition(r.p, changed.id, 'delete', changed.revision);
+    await getDb().transaction(importCms);
+    expect(await repo.getPage('infos', 'fr')).toBeUndefined();
+    expect((await repo.getFeaturedEdition())?.id).toBe(resourceIds['edition-game-27']);
+    expect(
+      (await repo.getTournament(resourceIds['edition-game-27'], 'counter-strike'))?.confirmed,
+    ).toBe(false);
+  });
+  it('publishes snapshots without rebuild, retains old URLs and separates draft edits from public content', async () => {
+    const r = await root();
+    let e = await fixtureEdition(r);
+    expect(await repo.getEdition(String(e.draft.slug))).toBeUndefined();
+    e = await cms.transition(r.p, e.id, 'publish', e.revision);
+    const old = String(e.draft.slug);
+    expect((await repo.getEdition(old))?.name).toBe('Fictional edition');
+    e = await cms.saveResource(
+      r.p,
+      e.id,
+      { ...e.draft, name: 'New name', slug: 'changed-' + randomUUID() },
+      e.revision,
+    );
+    expect((await repo.getEdition(old))?.name).toBe('Fictional edition');
+    e = await cms.transition(r.p, e.id, 'publish', e.revision);
+    expect((await repo.getEdition(old))?.name).toBe('New name');
+    const [before] = await getDb().select().from(s.siteSettings);
+    await cms.featureEdition(r.p, e.id);
+    expect((await repo.getFeaturedEdition())?.id).toBe(e.id);
+    expect((await getDb().select().from(s.siteSettings))[0].mailEditionId).toBe(
+      before.mailEditionId,
+    );
+    e = await cms.transition(r.p, e.id, 'archive', e.revision);
+    expect((await repo.listArchivedEditions()).some((x) => x.id === e.id)).toBe(true);
+  });
+  it('requires explicit creation permission and duplicates no permissions, SMTP or results', async () => {
+    const r = await root(),
+      c = await account();
+    await enableMfa(c.c);
+    await assignRole(r.p, {
+      userId: c.p.user.id,
+      roleId: baseRoles.comitee,
+      editionId: resourceIds['edition-game-27'],
+    });
+    const p = await c.c.principal();
+    expect((await cmsHttp(c.c, 'create', { kind: 'edition', data: baseEdition() })).status).toBe(
+      403,
+    );
+    await assignRole(r.p, { userId: c.p.user.id, roleId: cms.creatorRole });
+    const result = await cms.duplicateEdition(p, resourceIds['edition-game-27'], {
+      name: 'Copy',
+      slug: 'copy-' + randomUUID(),
+      year: 2028,
+      include: ['general', 'tournaments', 'forms', 'rules', 'faq', 'schedule'],
+    });
+    const row = await cms.resource(p, result.id);
+    expect(row.state).toBe('draft');
+    expect(row.review.length).toBeGreaterThan(0);
+    expect(row.draft.start).toBeNull();
+    expect(row.draft.priceCents).toBeNull();
+    expect(
+      await getDb()
+        .select()
+        .from(s.mailConfiguration)
+        .where(eq(s.mailConfiguration.editionId, result.id)),
+    ).toHaveLength(0);
+    const assignments = await getDb()
+      .select()
+      .from(s.roleAssignment)
+      .where(eq(s.roleAssignment.editionId, result.id));
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0].userId).toBe(c.p.user.id);
+    const ts = await getDb()
+      .select()
+      .from(s.tournament)
+      .where(eq(s.tournament.editionId, result.id));
+    expect(ts).toHaveLength(3);
+    for (const t of ts) {
+      const [role] = await getDb()
+        .select()
+        .from(s.roleDefinition)
+        .where(eq(s.roleDefinition.tournamentId, t.id));
+      expect(
+        await getDb().select().from(s.roleAssignment).where(eq(s.roleAssignment.roleId, role.id)),
+      ).toHaveLength(0);
+    }
+    expect(
+      (await cmsHttp(c.c, 'resource', undefined, { id: (await fixtureEdition(r)).id })).status,
+    ).toBe(403);
+  });
+  it('creates a tournament and role transactionally; organisers can edit only their own scope and cannot approve fees', async () => {
+    const r = await root(),
+      c = await account();
+    await enableMfa(c.c);
+    const e = await fixtureEdition(r, true);
+    const t = await cms.createResource(r.p, {
+      kind: 'tournament',
+      editionId: e.id,
+      data: {
+        name: 'Fixture game',
+        slug: 'fixture',
+        description: { fr: 'Fictional', en: 'Fictional' },
+        mode: 'team',
+        minPlayers: 2,
+        maxPlayers: 4,
+      },
+    });
+    const [role] = await getDb()
+      .select()
+      .from(s.roleDefinition)
+      .where(eq(s.roleDefinition.tournamentId, t.id));
+    expect(role).toBeDefined();
+    await assignRole(r.p, {
+      userId: c.p.user.id,
+      roleId: role.id,
+      editionId: e.id,
+      tournamentId: t.id,
+    });
+    expect(
+      (
+        await cmsHttp(c.c, 'save', {
+          id: t.id,
+          revision: t.revision,
+          data: { ...t.draft, name: 'Changed by organiser' },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await cmsHttp(c.c, 'save', { id: resourceIds['t-lol-27'], revision: 1, data: t.draft }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await cmsHttp(c.c, 'create', { kind: 'tournament', editionId: e.id, data: t.draft })).status,
+    ).toBe(403);
+    const current = await cms.resource(await c.c.principal(), t.id);
+    expect(
+      (
+        await cmsHttp(c.c, 'save', {
+          id: t.id,
+          revision: current.revision,
+          data: { ...current.draft, proposedFeeCents: 100, feeApproved: true },
+        })
+      ).status,
+    ).toBe(403);
+    const p = await c.c.principal();
+    await getDb()
+      .update(s.session)
+      .set({ mfaVerifiedAt: null })
+      .where(eq(s.session.id, p.session.id));
+    expect((await cmsHttp(c.c, 'resource', undefined, { id: t.id })).status).toBe(403);
+  });
+  it('keeps published form versions immutable and rejects unnecessary sensitive fields', async () => {
+    const r = await root();
+    const tournamentId = resourceIds['t-lol-27'];
+    const field = {
+      id: randomUUID(),
+      type: 'short-text',
+      label: { fr: 'Riot ID', en: 'Riot ID' },
+      description: { fr: 'Identifiant de jeu', en: 'Game ID' },
+      purpose: 'game-id',
+      scope: 'individual',
+      required: true,
+      order: 0,
+      options: [],
+    };
+    const one = await cms.saveForm(r.p, tournamentId, { fields: [field] }, true);
+    const two = await cms.saveForm(
+      r.p,
+      tournamentId,
+      { fields: [{ ...field, label: { fr: 'Nouveau libellé', en: '' } }] },
+      false,
+    );
+    expect(two.version).toBe(one.version + 1);
+    expect(
+      (await cms.getForms(r.p, tournamentId)).find((f) => f.id === one.id)?.definition,
+    ).toEqual(one.definition);
+    expect(
+      (
+        await cmsHttp(r.c, 'form-save', {
+          tournamentId,
+          definition: {
+            fields: [{ ...field, label: { fr: 'Mot de passe Steam', en: 'Steam password' } }],
+          },
+          publish: false,
+        })
+      ).status,
+    ).toBe(400);
+  });
+  it('validates media bytes, strips metadata, protects drafts and referenced files, and rejects traversal', async () => {
+    const r = await root();
+    let e = await fixtureEdition(r);
+    const png = await sharp({
+      create: { width: 20, height: 12, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .withMetadata()
+      .toBuffer();
+    const m = await cmsMedia.uploadMedia(r.p, {
+      editionId: e.id,
+      alt: { fr: 'Test', en: 'Test' },
+      category: 'poster',
+      bytes: png,
+    });
+    expect(m.mime).toBe('image/webp');
+    expect(
+      (await sharp((await cmsMedia.readMedia(m.id, r.p)).bytes).metadata()).exif,
+    ).toBeUndefined();
+    await expect(
+      cmsMedia.optimiseMedia(Buffer.from('<svg><script>alert(1)</script></svg>')),
+    ).rejects.toThrow('INVALID_FILE');
+    await expect(cmsMedia.optimiseMedia(Buffer.from('not an image'))).rejects.toThrow(
+      'INVALID_FILE',
+    );
+    await cmsMedia.publishMedia(r.p, m.id, {
+      alt: { fr: 'Test', en: 'Test' },
+      public: true,
+      rightsReference: 'Fictional permission',
+    });
+    await expect(cmsMedia.readMedia(m.id)).rejects.toThrow('NOT_FOUND');
+    e = await cms.saveResource(r.p, e.id, { ...e.draft, poster: '/media/' + m.id }, e.revision);
+    e = await cms.transition(r.p, e.id, 'publish', e.revision);
+    expect((await cmsMedia.readMedia(m.id)).mime).toBe('image/webp');
+    await expect(cmsMedia.deleteMedia(r.p, m.id)).rejects.toThrow('MEDIA_REFERENCED');
+    const forbidden = await mediaGet({
+      request: new Request(origin + '/media/../../etc/passwd'),
+      params: { id: '../../etc/passwd' },
+      url: new URL(origin + '/media/x'),
+    } as never);
+    expect(forbidden.status).toBe(404);
+  });
+});
+
+describe('CMS publication invariants', () => {
+  it('publishes bilingual schedules and configured sponsor tiers while rejecting unconfirmed sponsors', async () => {
+    const r = await root(),
+      e = await fixtureEdition(r, true);
+    let tier = await cms.createResource(r.p, {
+      kind: 'sponsor-tier',
+      editionId: e.id,
+      key: 'test-tier',
+      data: { title: { fr: 'Partenaire de test', en: 'Test partner' } },
+    });
+    tier = await cms.transition(r.p, tier.id, 'publish', tier.revision);
+    let sponsor = await cms.createResource(r.p, {
+      kind: 'sponsor',
+      editionId: e.id,
+      key: 'fictional',
+      data: {
+        title: { fr: 'Fictif', en: 'Fictional' },
+        logo: '/images/game-favicon.svg',
+        url: 'https://example.invalid',
+        tierId: tier.id,
+        confirmed: false,
+      },
+    });
+    await expect(cms.transition(r.p, sponsor.id, 'publish', sponsor.revision)).rejects.toThrow(
+      'SPONSOR_NOT_CONFIRMED',
+    );
+    sponsor = await cms.saveResource(
+      r.p,
+      sponsor.id,
+      { ...sponsor.draft, confirmed: true },
+      sponsor.revision,
+    );
+    await cms.transition(r.p, sponsor.id, 'publish', sponsor.revision);
+    expect((await repo.items('sponsor', e.id))[0].tierId).toBe(tier.id);
+    const schedule = await cms.createResource(r.p, {
+      kind: 'schedule',
+      editionId: e.id,
+      key: 'fixture-slot',
+      data: {
+        title: { fr: 'Programme fictif', en: 'Fictional schedule' },
+        start: '2028-03-03T19:00:00+01:00',
+        end: '2028-03-03T20:00:00+01:00',
+        room: 'Test room',
+      },
+    });
+    expect(await repo.items('schedule', e.id)).toHaveLength(0);
+    await cms.transition(r.p, schedule.id, 'publish', schedule.revision);
+    expect((await repo.items('schedule', e.id))[0].title.en).toBe('Fictional schedule');
+    expect((await cms.listResources(r.p, e.id, 'schedule', 'fictif', 1, 'published')).total).toBe(
+      1,
+    );
+    expect(
+      (await cms.listResources(r.p, e.id, 'schedule', 'fictif', 2, 'published')).rows,
+    ).toHaveLength(0);
+  });
+
+  it('clones identity into private independent files, preserves the source and restores deleted drafts', async () => {
+    const r = await root();
+    const sourceId = resourceIds['edition-game-27'];
+    const copy = await cms.duplicateEdition(r.p, sourceId, {
+      name: 'Private identity copy',
+      slug: 'identity-' + randomUUID(),
+      year: 2028,
+      include: ['general', 'identity'],
+    });
+    const row = await cms.resource(r.p, copy.id);
+    expect(String(row.draft.poster)).toMatch(/^\/media\//);
+    const source = await cms.resource(r.p, sourceId);
+    expect(row.draft.poster).not.toBe(source.draft.poster);
+    const mid = String(row.draft.poster).split('/')[2];
+    const [media] = await getDb().select().from(s.mediaAsset).where(eq(s.mediaAsset.id, mid));
+    expect(media.public).toBe(false);
+    expect(media.approved).toBe(false);
+    expect(media.proofId).toBeNull();
+    expect((await cmsMedia.readMedia(mid, r.p)).bytes.length).toBeGreaterThan(0);
+    await expect(cmsMedia.readMedia(mid)).rejects.toThrow('NOT_FOUND');
+    let page = await cms.createResource(r.p, {
+      kind: 'page',
+      editionId: copy.id,
+      key: 'recoverable',
+      data: { title: { fr: 'Test', en: '' } },
+    });
+    page = await cms.transition(r.p, page.id, 'delete', page.revision);
+    expect(
+      (await cms.listResources(r.p, copy.id, 'page', '', 1, 'deleted')).rows.some(
+        (x) => x.id === page.id,
+      ),
+    ).toBe(true);
+    page = await cms.transition(r.p, page.id, 'restore', page.revision);
+    expect(page.deletedAt).toBeNull();
+    await expect(cms.saveResource(r.p, page.id, page.draft, page.revision - 1)).rejects.toThrow(
+      'CONFLICT',
+    );
+  });
+  it('rejects cross-edition proof substitution, invalid CMS origins and modification of published forms in SQL', async () => {
+    const r = await root();
+    const a = await fixtureEdition(r),
+      b = await fixtureEdition(r);
+    const bytes = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    const asset = await cmsMedia.uploadMedia(r.p, {
+      editionId: a.id,
+      alt: { fr: 'Test', en: 'Test' },
+      category: 'photo',
+      bytes,
+    });
+    const proof = await cmsMedia.uploadMedia(r.p, {
+      editionId: b.id,
+      alt: { fr: 'Preuve', en: 'Proof' },
+      category: 'proof',
+      bytes,
+    });
+    await expect(
+      cmsMedia.publishMedia(r.p, asset.id, {
+        alt: { fr: 'Test', en: 'Test' },
+        public: true,
+        rightsReference: 'Test',
+        proofId: proof.id,
+      }),
+    ).rejects.toThrow();
+    const request = new Request(origin + '/api/cms/feature', {
+      method: 'POST',
+      headers: { ...Object.fromEntries(r.c.headers()), origin: 'https://attacker.invalid' },
+      body: JSON.stringify({ id: a.id }),
+    });
+    expect(
+      (
+        await cmsPost({
+          request,
+          params: { action: 'feature' },
+          url: new URL(request.url),
+        } as never)
+      ).status,
+    ).toBe(403);
+    const t = await cms.createResource(r.p, {
+      kind: 'tournament',
+      editionId: a.id,
+      data: { name: 'Test', slug: 'immutable', description: { fr: 'Test', en: 'Test' } },
+    });
+    const f = await cms.saveForm(r.p, t.id, { fields: [] }, true);
+    await expect(
+      getDb()
+        .update(s.formVersion)
+        .set({ definition: { fields: [] } })
+        .where(eq(s.formVersion.id, f.id)),
+    ).rejects.toThrow();
+  });
+});
+
+describe('PDF safety and recovery', () => {
+  it('flattens PDF active objects and restores database and media independently', async () => {
+    const r = await root();
+    const e = await fixtureEdition(r);
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>',
+      '<< /Length 0 >>\nstream\n\nendstream',
+      '<< /S /JavaScript /JS (malicious-marker) >>',
+    ];
+    let pdf = '%PDF-1.7\n';
+    const offsets = [0];
+    for (const [i, o] of objects.entries()) {
+      offsets.push(Buffer.byteLength(pdf));
+      pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    }
+    const xref = Buffer.byteLength(pdf);
+    pdf +=
+      `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` +
+      offsets
+        .slice(1)
+        .map((v) => String(v).padStart(10, '0') + ' 00000 n \n')
+        .join('') +
+      `trailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\nstartxref\n${xref}\n%%EOF\n`;
+    const asset = await cmsMedia.uploadMedia(r.p, {
+      editionId: e.id,
+      alt: { fr: 'PDF de test', en: 'Test PDF' },
+      category: 'document',
+      bytes: Buffer.from(pdf),
+    });
+    const safe = (await cmsMedia.readMedia(asset.id, r.p)).bytes;
+    expect(safe.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(safe.toString()).not.toContain('JavaScript');
+    expect(safe.toString()).not.toContain('malicious-marker');
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/test-media-backup.ts'], {
+      env: process.env,
+      stdio: 'pipe',
+    });
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/test-backup.ts'], {
+      env: {
+        ...process.env,
+        PG_BIN_DIR: process.env.PG_BIN_DIR || '/opt/homebrew/opt/postgresql@18/bin',
+        TEST_DATABASE_URL: process.env.DATABASE_URL,
+      },
+      stdio: 'pipe',
+    });
   });
 });

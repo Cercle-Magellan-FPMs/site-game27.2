@@ -20,7 +20,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "admin": "node --import tsx scripts/admin.ts",
     "backup": "node --import tsx scripts/backup.ts",
-    "test:backup": "node --import tsx scripts/test-backup.ts"
+    "test:backup": "node --import tsx scripts/test-backup.ts",
+    "backup:media": "node --import tsx scripts/media-backup.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.1.14",
@@ -36,9 +37,10 @@
     "nodemailer": "10.6.1",
     "pg": "8.23.1",
     "qrcode": "1.5.4",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
-    "zod": "4.6.7",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

@@ -27,3 +27,11 @@ Gmail utilise smtp.gmail.com:465 avec TLS natif et vérification de certificat. 
 Les suites testent PostgreSQL réel, TOTP, codes de récupération, désactivation, révocation, injection de rôle, CSRF, limites de tentatives, périmètres et substitutions d’UUID via services et routes HTTP. Playwright contrôle les parcours et les interfaces bilingues. Les données sont fictives et les boîtes SMTP privées.
 
 Une destination de sauvegarde indépendante n’est pas encore disponible. Les commandes chiffrées et la restauration de test sont livrées, sans prétendre qu’une protection automatisée hors site est active. Le stockage, la rétention, la supervision et les objectifs RPO/RTO doivent être décidés avant une collecte réelle.
+
+## CMS et médias — phase 3
+
+Les mêmes exigences MFA et origine HTTP protègent les routes CMS. Les révisions optimistes refusent les écrasements concurrents ; les contrôles de droits utilisent les UUID et la relation édition/tournoi côté serveur. Le rôle edition-creator n’accorde aucun accès aux anciennes éditions. L’import ne réécrit ni comptes, ni attributions, ni secrets et ne ressuscite pas les contenus supprimés.
+
+Les blocs sont structurés et échappés ; aucun HTML/CSS/JS arbitraire. Les lectures publiques filtrent état, version publiée, suppression et visibilité des parents. Les routes privées et médias sont no-store, les réponses staging noindex. Les PDF conservent une CSP sandbox spécifique et sont téléchargés après aplatissement. Limites, encodage des images, retrait des métadonnées, références et preuves privées sont détaillés dans media-storage.md.
+
+Les champs de formulaire acceptent uniquement une liste de types/contraintes et finalités de jeu, avec interdiction des libellés secrets/sensibles et vérification humaine nécessaire. Aucun formulaire d’inscription n’accepte encore de soumission. Aucun changement d’ouverture ou de collecte n’accompagne cette phase.

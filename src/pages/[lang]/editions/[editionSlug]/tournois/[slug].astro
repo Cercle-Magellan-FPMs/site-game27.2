@@ -1,4 +1,6 @@
 ---
+import { missingTranslations } from '../../../../../server/cms/model';
+import CmsItems from '../../../../../components/CmsItems.astro';
 import Layout from '../../../../../layouts/Layout.astro';
 import { contentRepository } from '../../../../../lib/content-repository';
 import { isLanguage, t, ui } from '../../../../../lib/i18n';
@@ -9,37 +11,76 @@ const item = edition
   ? await contentRepository.getTournament(edition.id, Astro.params.slug!)
   : undefined;
 if (!item) return Astro.redirect(`/${lang}/404/`);
+const copy = (p: { fr: string; en?: string }) => p[lang] || p.fr;
+const announcements = (await contentRepository.items('announcement', edition!.id)).filter(
+  (x) => x.tournamentId === item.id,
+);
+const results = (await contentRepository.items('result', edition!.id)).filter(
+  (x) => x.tournamentId === item.id,
+);
+const formatDate = (date: string | null) =>
+  date
+    ? new Intl.DateTimeFormat(lang, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: edition!.timezone,
+      }).format(new Date(date))
+    : ui[lang].unknown;
 const fields = [
-  [t(lang, 'Format', 'Format'), item.format[lang]],
+  [t(lang, 'Format', 'Format'), copy(item.format)],
+  [t(lang, 'Joueurs', 'Players'), `${item.minPlayers}–${item.maxPlayers}`],
+  [t(lang, 'Remplaçants prévus', 'Planned substitutes'), String(item.substitutes)],
+  [
+    t(lang, 'Ouverture prévue des inscriptions', 'Planned registration opening'),
+    formatDate(item.registrationOpen),
+  ],
+  [
+    t(lang, 'Fermeture prévue des inscriptions', 'Planned registration closing'),
+    formatDate(item.registrationClose),
+  ],
+  [
+    t(lang, 'Verrouillage prévu des compositions', 'Planned roster deadline'),
+    formatDate(item.rosterDeadline),
+  ],
+  [
+    t(lang, 'Validation prévue', 'Planned validation'),
+    item.validation === 'manual'
+      ? t(lang, 'Manuelle', 'Manual')
+      : t(lang, 'Automatique', 'Automatic'),
+  ],
+  [
+    t(lang, 'Liste d’attente prévue', 'Planned waiting list'),
+    item.waitingList ? t(lang, 'Oui', 'Yes') : t(lang, 'Non', 'No'),
+  ],
   [
     t(lang, 'Capacité annoncée', 'Announced capacity'),
-    item.maxEntries
-      ? t(lang, `${item.maxEntries} équipes`, `${item.maxEntries} teams`)
-      : ui[lang].unknown,
+    item.maxEntries === null ? ui[lang].unknown : String(item.maxEntries),
   ],
-  [
-    t(lang, 'Horaires', 'Schedule'),
-    item.slug === 'super-smash-bros'
-      ? t(lang, 'Samedi · heure à annoncer', 'Saturday · time to be announced')
-      : ui[lang].unknown,
-  ],
-  [t(lang, 'Récompenses', 'Prizes'), ui[lang].unknown],
+  [t(lang, 'Horaires', 'Schedule'), copy(item.schedule) || ui[lang].unknown],
+  [t(lang, 'Récompenses', 'Prizes'), copy(item.rewards) || ui[lang].unknown],
 ];
 ---
 
-<Layout lang={lang} title={item.name}>
+<Layout
+  edition={edition}
+  lang={lang}
+  title={item.name}
+  description={copy(item.description)}
+  image={item.image || edition?.poster}
+  missingTranslation={missingTranslations(item).length > 0}
+>
   <header class="page-header">
     <a class="text-link" href={`/${lang}/tournois/`}>
       {ui[lang].back}
     </a>
     <p class="eyebrow" style="margin-top:2rem">
-      GAME 27 ·{' '}
+      {edition?.name} ·{' '}
       {item.confirmed
         ? t(lang, 'TOURNOI', 'TOURNAMENT')
         : t(lang, 'EN ATTENTE DE CONFIRMATION', 'AWAITING CONFIRMATION')}
     </p>
     <h1>{item.name}</h1>
-    <p class="intro">{item.description[lang]}</p>
+    <p class="intro">{copy(item.description)}</p>
   </header>
   <section class="page-content">
     <p class="notice">
@@ -61,13 +102,8 @@ const fields = [
     <div class="info-grid">
       <article class="info-card">
         <h2>{t(lang, 'Règlement & conditions', 'Rules & conditions')}</h2>
-        <p>
-          {t(
-            lang,
-            'Le règlement, les conditions de participation et les identifiants de jeu requis seront publiés après validation du responsable.',
-            'Rules, participation conditions and required in-game identifiers will be published once approved by the organiser.',
-          )}
-        </p>
+        <p style="white-space:pre-wrap">{copy(item.rules) || ui[lang].unknown}</p>
+        <p>{copy(item.eligibility)}</p>
       </article>
       <article class="info-card">
         <h2>{t(lang, 'Modalités d’inscription', 'Registration details')}</h2>
@@ -80,5 +116,27 @@ const fields = [
         </p>
       </article>
     </div>
+    <div class="info-grid">
+      {[item.replacementConditions, item.gameIdentifiers, item.contacts]
+        .filter((p) => p.fr)
+        .map((p) => (
+          <p style="white-space:pre-wrap">{copy(p)}</p>
+        ))}
+    </div>
+    {item.documents?.map((d) => (
+      <p>
+        <a class="text-link" href={d.url}>
+          {copy(d.label)}
+        </a>
+      </p>
+    ))}
+    {item.externalLinks.map((l) => (
+      <p>
+        <a class="text-link" href={l.url} rel="noopener noreferrer">
+          {l.label}
+        </a>
+      </p>
+    ))}
+    <CmsItems items={[...announcements, ...results]} lang={lang} />
   </section>
 </Layout>

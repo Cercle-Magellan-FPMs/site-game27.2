@@ -1,6 +1,6 @@
 # SMTP Gmail depuis le panel
 
-Après connexion et vérification de la MFA, ouvrir `/{fr|en}/admin/mail/`. Les membres `comitee` peuvent gérer uniquement les UUID d’éditions qui leur sont attribués ; le superadministrateur peut gérer toutes les éditions. Les emails de comptes utilisent le Gmail de l’édition mise en avant.
+Après connexion et vérification de la MFA, ouvrir `/{fr|en}/admin/mail/`. Les membres `comitee` peuvent gérer uniquement les UUID d’éditions qui leur sont attribués ; le superadministrateur peut gérer toutes les éditions. Les emails de comptes utilisent l’édition Gmail explicitement active dans site_settings. La configuration initiale est conservée ; changer l’édition mise en avant ne la modifie pas. Le bouton « Utiliser pour les emails de comptes » permet une activation explicite après contrôle du transport.
 
 1. Confirmer récemment le mot de passe dans les paramètres de sécurité.
 2. Choisir l’édition et renseigner l’adresse du compte Google et le nom d’expéditeur.

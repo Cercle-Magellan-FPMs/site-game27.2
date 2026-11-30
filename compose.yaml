@@ -9,12 +9,14 @@ services:
     volumes:
       - .:/app
       - dependencies:/app/node_modules
+      - media:/app/data/media
     env_file:
       - path: .env
         required: false
     environment:
       HOST: 0.0.0.0
       PORT: 4321
+      MEDIA_STORAGE_DIR: /app/data/media
   database:
     image: postgres:18-bookworm
     profiles: [backend]
@@ -30,3 +32,4 @@ services:
 volumes:
   dependencies:
   database:
+  media:

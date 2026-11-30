@@ -6,6 +6,7 @@ import {
   mailSettings,
   saveMailSettings,
   testMailSettings,
+  activateMailSettings,
 } from '../../../server/services/mail-settings';
 import { adminState, manageUser } from '../../../server/services/admin';
 import {
@@ -58,6 +59,12 @@ export const POST: APIRoute = async ({ request, params }) => {
       case 'mail-settings':
         await saveMailSettings(p, input);
         break;
+      case 'mail-activate':
+        await activateMailSettings(
+          p,
+          z.object({ editionId: z.uuid() }).strict().parse(input).editionId,
+        );
+        break;
       case 'mail-test':
         await testMailSettings(
           p,
@@ -69,12 +76,15 @@ export const POST: APIRoute = async ({ request, params }) => {
           .object({
             editionId: z.uuid().optional(),
             q: z.string().max(100).default(''),
+            page: z.coerce.number().int().min(1).max(100000).default(1),
             roleId: z.uuid().optional(),
             status: z.enum(['active', 'disabled', 'verified']).optional(),
           })
           .strict()
           .parse(input);
-        return Response.json(await adminState(p, d.editionId, d.q, d.roleId, d.status));
+        return Response.json(
+          await adminState(p, d.editionId, d.q, d.roleId, d.status, { users: d.page }),
+        );
       }
       case 'assign-role':
         await assignRole(

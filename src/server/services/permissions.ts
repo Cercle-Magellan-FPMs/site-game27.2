@@ -47,6 +47,19 @@ export async function assignRole(
     .from(s.roleDefinition)
     .where(eq(s.roleDefinition.id, input.roleId));
   if (!role || !role.administrative) throw new AccessError('INVALID_ROLE', 400);
+  if (role.name === 'edition-creator') {
+    const existing = await db
+      .select()
+      .from(s.roleAssignment)
+      .where(
+        and(
+          eq(s.roleAssignment.userId, input.userId),
+          eq(s.roleAssignment.roleId, baseRoles.comitee),
+        ),
+      );
+    if (!existing.length) throw new AccessError('COMMITTEE_REQUIRED', 400);
+  }
+
   const [target] = await db.select().from(s.user).where(eq(s.user.id, input.userId));
   if (!target || target.disabledAt || !target.emailVerified)
     throw new AccessError('INVALID_USER', 400);
@@ -123,12 +136,14 @@ export async function removeRole(actor: Principal, assignmentId: string) {
     });
   });
 }
-export async function ensureTournamentRole(tournamentId: string) {
-  const db = getDb();
-  const [t] = await db.select().from(s.tournament).where(eq(s.tournament.id, tournamentId));
-  if (!t) throw new AccessError('NOT_FOUND', 404);
-  return db.transaction(async (tx) => {
-    const [role] = await tx
+export async function ensureTournamentRole(
+  tournamentId: string,
+  executor?: import('../cms/service').Tx,
+) {
+  const apply = async (tx: import('../cms/service').Tx) => {
+    const [t] = await tx.select().from(s.tournament).where(eq(s.tournament.id, tournamentId));
+    if (!t) throw new AccessError('NOT_FOUND', 404);
+    await tx
       .insert(s.roleDefinition)
       .values({
         id: randomUUID(),
@@ -137,11 +152,32 @@ export async function ensureTournamentRole(tournamentId: string) {
         administrative: true,
         tournamentId: t.id,
       })
-      .onConflictDoNothing()
-      .returning();
-    if (role)
-      for (const p of ['admin.read', 'tournament.read'])
-        await tx.insert(s.rolePermission).values({ roleId: role.id, permissionId: p });
+      .onConflictDoNothing();
+    const [role] = await tx
+      .select()
+      .from(s.roleDefinition)
+      .where(eq(s.roleDefinition.tournamentId, t.id));
+    for (const permissionId of [
+      'admin.read',
+      'tournament.read',
+      'tournament.manage',
+      'content.manage',
+      'content.publish',
+      'media.manage',
+      'media.publish',
+      'form.manage',
+    ]) {
+      const [permission] = await tx
+        .select()
+        .from(s.permission)
+        .where(eq(s.permission.id, permissionId));
+      if (permission)
+        await tx
+          .insert(s.rolePermission)
+          .values({ roleId: role.id, permissionId })
+          .onConflictDoNothing();
+    }
     return role;
-  });
+  };
+  return executor ? apply(executor) : getDb().transaction(apply);
 }

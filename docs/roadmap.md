@@ -38,4 +38,10 @@ Comptes Better Auth, profils facultatifs, emails FR/EN, sessions, MFA par sessio
 
 La capacité de sauvegarde chiffrée et une restauration réelle de test sont livrées. La planification et le stockage indépendant sont reportés, conformément à la décision du porteur du projet. Ne pas présenter les sauvegardes hors site comme opérationnelles.
 
-Les prochaines étapes restent la validation des textes de confidentialité/conservation et la phase 3 CMS/éditions/tournois. Équipes, inscriptions et finances demeurent hors périmètre.
+La phase 3 CMS/éditions/tournois est décrite ci-dessous ; la validation confidentialité/conservation reste nécessaire. Équipes, inscriptions et finances demeurent hors périmètre.
+
+## État phase 3
+
+CMS PostgreSQL, brouillons/publication, éditions et duplication contrôlée, tournois/rôles transactionnels, formulaires versionnés, contenus FR/EN, programme, sponsors/niveaux, médias privés/autorisés et archives dynamiques sont implémentés. Voir cms.md et phase-3-report.md pour la livraison et sa recette. Aucun compte, MFA, attribution ou secret Gmail ne doit être réinitialisé.
+
+La prochaine phase concerne inscriptions et équipes. Avant son activation : validation confidentialité/conservation, complétude des règlements/modalités, recette des rôles avec le comité et décision de sauvegarde indépendante. Aucun paiement, check-in, bracket ou Discord dans cette livraison.

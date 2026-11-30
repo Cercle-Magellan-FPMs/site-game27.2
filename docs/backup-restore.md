@@ -34,12 +34,26 @@ Avec une base isolée réelle `game_test`, PostgreSQL 18 et age :
 npm run test:backup
 ```
 
-La suite sauvegarde et chiffre les données fictives, crée une nouvelle base `game_restore_*`, restaure, compare sept tables (comptes, éditions, tournois, rôles, attributions, audit, configuration SMTP), puis supprime uniquement cette base temporaire créée par le test. Aucun volume ni donnée existante n’est supprimé.
+La suite sauvegarde et chiffre les données fictives, crée une nouvelle base `game_restore_*`, restaure, compare quatorze tables représentatives (comptes, RBAC, SMTP et toutes les tables CMS), puis supprime uniquement cette base temporaire créée par le test. Aucun volume ni donnée existante n’est supprimé.
 
 ## Migrations et rollback
 
 `npm run db:migrate` est une commande opérateur séparée ; elle n’est jamais appelée au démarrage web. Utiliser le compte de migration avec une seule connexion. Les migrations Drizzle sont versionnées et journalisées ; `npm run db:seed` est idempotent et ne crée pas de compte.
 
-La phase 2 ajoute des tables ; l’application phase 1 peut être redéployée sans les supprimer. En cas de rollback, revenir à l’image/commit précédent en conservant la DB et ses volumes. Ne pas annuler une migration par suppression de données. Pour les futures modifications destructives, prévoir une stratégie d’extension puis retrait et une compatibilité testée avec les deux versions avant de migrer.
+Les migrations de phase 3 ajoutent des tables sans supprimer les structures de phase 2 ; l’image phase 2 reste compatible avec la base enrichie. En cas de rollback, revenir à l’image/commit précédent en conservant la DB et ses volumes. Ne pas annuler une migration par suppression de données. Pour les futures modifications destructives, prévoir une stratégie d’extension puis retrait et une compatibilité testée avec les deux versions avant de migrer.
 
 Conserver et restaurer séparément la clé privée `SMTP_SETTINGS_SECRET` avec les paramètres privés de l’application. Une archive PostgreSQL seule ne permet pas de déchiffrer les identifiants Gmail sans cette clé. Sa perte impose de reconfigurer un mot de passe d’application depuis le panel. Ne pas changer cette clé sans migration de chiffrement ou reconfiguration contrôlée.
+
+## Médias chiffrés
+
+Sur un poste autorisé disposant d’un accès privé au volume, configurer MEDIA_STORAGE_DIR et AGE_RECIPIENT, puis :
+
+```sh
+npm run backup:media -- create /private/path/game-media.age
+```
+
+Flux chiffré sans archive intermédiaire en clair, noms générés autorisés, SHA-256 par fichier, refus des liens symboliques. Limites de sécurité : 10 Mo/fichier, 10 000 fichiers, 1 Go par archive ; ajuster par évolution contrôlée si les besoins dépassent ces limites.
+
+Restaurer exclusivement dans un répertoire vide indépendant dont le nom commence par game_media_restore_ : définir MEDIA_RESTORE_DIR et AGE_IDENTITY_FILE puis `npm run backup:media -- restore /private/path/game-media.age`. Le script vérifie noms, tailles et empreintes et refuse le répertoire actif ou l’écrasement. La suite d’intégration exécute une sauvegarde/restauration de fichiers fictifs, en plus de la restauration PostgreSQL réelle isolée.
+
+Avant migration staging : sauvegarder les paramètres Dokploy en privé, créer un pg_dump chiffré et sauvegarder les médias s’ils existent. Conserver les clés auth/SMTP sans rotation. La destination distante, les horaires, la rétention et les alertes restent à définir ; aucune planification hors site n’est opérationnelle.

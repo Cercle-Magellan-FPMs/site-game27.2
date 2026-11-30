@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { importCms } from '../src/server/cms/import';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -100,7 +101,8 @@ try {
           .onConflictDoNothing();
     }
   });
-  console.log('Seed complete; no accounts created');
+  await drizzle(pool,{schema:s}).transaction(importCms);
+  console.log('Seed and CMS import complete; no accounts created; existing content preserved');
 } catch {
   console.error('Seed failed');
   process.exitCode = 1;

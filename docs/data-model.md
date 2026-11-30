@@ -1,6 +1,6 @@
-# Modèle implémenté — phase 2
+# Modèle implémenté — phases 2 et 3
 
-15 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
+22 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
 
 | Table             | Usage                                                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -31,6 +31,22 @@ Les événements d’audit conservent des identifiants minimaux après traitemen
 
 `db:seed` initialise GAME 27 et les tournois LoL, Smash et Counter-Strike à partir des contenus existants. Counter-Strike reste non confirmé. Aucun prix ou règlement manquant n’est inventé. Les UUID sont explicitement mappés aux legacyIds dans `resource-ids.ts`.
 
-Aucun compte, administrateur, paiement, équipe, inscription, bracket, check-in ou formulaire dynamique n’est créé par le seed. Ces tables restent hors phase 2.
+Aucun compte, administrateur, paiement, équipe, inscription, bracket ou check-in n’est créé par le seed. Les définitions de formulaires sont administrables en phase 3, sans table de réponses.
 
 `mail_configuration` : une ligne par édition (FK UUID), adresse Google et nom d’expéditeur, mot de passe d’application chiffré, auteur et date de dernière modification. Suppression d’une édition : cascade ; suppression de l’auteur : référence mise à null. Le journal de configuration ne copie aucune adresse ni credential. Migration additive `0002_secret_cardiac.sql`, compatible avec l’application précédente.
+
+## Ajouts CMS — migrations 0003 et 0004
+
+| Table           | Usage                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cms_resource    | UUID, édition/tournoi, type, clé stable, brouillon et instantané publié JSONB validés Zod, état, ordre, révisions, points à réviser, suppression logique. |
+| cms_route       | Slugs actuels et alias conservés, unicité par type/périmètre.                                                                                             |
+| site_settings   | Singleton : édition mise en avant et édition Gmail distinctes.                                                                                            |
+| form_version    | Définitions typées, version unique par tournoi, brouillon ou version publiée immuable.                                                                    |
+| media_asset     | Clé de stockage générée, type réel, dimensions/taille, alt FR/EN, catégorie, périmètre, publication/autorisation et preuve privée.                        |
+| media_reference | Références des brouillons et instantanés publiés ; empêche la suppression d’un fichier utilisé.                                                           |
+| cms_import      | Marqueur d’import initial : ne jamais supprimer pour réimporter un site administré.                                                                       |
+
+Contraintes composées édition/tournoi, FK sur preuves et références, index de recherche/périmètre et unicité des ressources. Un trigger interdit UPDATE/DELETE des versions de formulaires publiées. Les migrations sont additives : aucun compte, session, MFA, rôle existant ou configuration Gmail n’est réinitialisé. `db:seed` complète les définitions de permissions sans remplacer les attributions existantes.
+
+Les prix sont des entiers en centimes ; null signifie inconnu, zéro signifie gratuit. Aucun quota global. Les quotas et fenêtres de tournois sont préparatoires et n’activent aucune inscription. Les résultats restent des contenus éditoriaux, sans brackets.

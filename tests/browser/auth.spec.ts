@@ -141,3 +141,167 @@ for (const language of ['fr', 'en'])
     );
     expect(new URL(page.url()).hash).toBe('');
   });
+
+for (const language of ['fr', 'en'])
+  test(`${language}: CMS edits publish without rebuild, builds forms and protects media`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.skip(!process.env.TEST_DATABASE_URL, 'Requires isolated backend');
+    const fr = language === 'fr',
+      email = 'cms-browser-' + randomUUID() + '@example.invalid';
+    const created = await request.post(base + '/api/auth/sign-up/email', {
+      headers: { origin: base },
+      data: {
+        email,
+        password,
+        confirmPassword: password,
+        name: 'Fictional CMS',
+        firstName: 'Fictional',
+        lastName: 'CMS',
+        language,
+      },
+    });
+    expect(created.status()).toBe(200);
+    const mails = await (await request.get('http://127.0.0.1:18026/messages')).json();
+    const link = mails
+      .find((m: { to: string }) => m.to.includes(email))
+      .text.match(/http[^\s]+/)[0];
+    await page.goto(link);
+    await expect(page).toHaveURL(new RegExp('/account/login/'));
+    await page.locator('[name=email]').fill(email);
+    await page.locator('[name=password]').fill(password);
+    await page.locator('form button').click();
+    await expect(page).toHaveURL(new RegExp('/account/$'));
+    await page.goto(`/${language}/account/security/`);
+    await page.locator('[data-kind=enable-mfa] [name=password]').fill(password);
+    await page.locator('[data-kind=enable-mfa] button').click();
+    await expect(page.locator('[data-enrollment] .secret-text').first()).toBeVisible();
+    const uri = await page.locator('[data-enrollment] .secret-text').first().textContent();
+    const secret = new URL(uri!).searchParams.get('secret')!;
+    await page
+      .locator('[data-endpoint="/api/auth/two-factor/verify-totp"] [name=code]')
+      .fill(generateSync({ secret }));
+    await page.locator('[data-endpoint="/api/auth/two-factor/verify-totp"] button').click();
+    await expect(
+      page.getByText(fr ? 'MFA activée.' : 'MFA enabled.', { exact: true }),
+    ).toBeVisible();
+    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL, max: 1 });
+    try {
+      await pool.query(
+        "insert into role_assignment(user_id,role_id,scope) select id,'27000000-0000-4000-8000-000000000022','platform' from app_user where email=$1",
+        [email],
+      );
+    } finally {
+      await pool.end();
+    }
+    await page.goto(`/${language}/admin/cms/editions/`);
+    await page
+      .locator('[data-cms-toolbar]')
+      .getByRole('button', { name: fr ? 'Créer' : 'Create', exact: true })
+      .click();
+    const editor = page.locator('.cms-editor');
+    await editor.locator('[name=name]').fill('UI edition');
+    const slug = 'ui-' + randomUUID();
+    await editor.locator('[name=slug]').fill(slug);
+    await editor.locator('[name=start]').fill('2029-03-02T18:00');
+    await editor.locator('[name=end]').fill('2029-03-04T17:00');
+    await editor.locator('[name=address]').fill('Fictional test address');
+    await editor.locator('[data-field=venue] textarea').first().fill('Salle fictive');
+    await editor
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(page).toHaveURL(/editionId=/);
+    await expect(page.locator('.cms-editor [name=name]')).toHaveValue('UI edition');
+    const editionId = new URL(page.url()).searchParams.get('editionId')!;
+    await page.getByRole('button', { name: fr ? 'Publier' : 'Publish', exact: true }).click();
+    await expect
+      .poll(async () => (await request.get(base + `/${language}/editions/${slug}/`)).status())
+      .toBe(200);
+    await page.locator('.cms-editor [name=name]').fill('UI unpublished edit');
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(page.locator('[data-cms-feedback]')).toHaveText(
+      fr ? 'Brouillon enregistré.' : 'Draft saved.',
+    );
+    expect(await (await request.get(base + `/${language}/editions/${slug}/`)).text()).not.toContain(
+      'UI unpublished edit',
+    );
+    await page.getByRole('button', { name: fr ? 'Publier' : 'Publish', exact: true }).click();
+    await expect
+      .poll(async () => await (await request.get(base + `/${language}/editions/${slug}/`)).text())
+      .toContain('UI unpublished edit');
+    await page.goto(`/${language}/admin/cms/tournaments/?editionId=${editionId}`);
+    await page
+      .locator('[data-cms-toolbar]')
+      .getByRole('button', { name: fr ? 'Créer' : 'Create', exact: true })
+      .click();
+    await page.locator('.cms-editor [name=name]').fill('UI tournament');
+    await page.locator('.cms-editor [name=slug]').fill('ui-game');
+    await page.locator('.cms-editor [data-field=description] textarea').first().fill('Jeu de test');
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await page
+      .getByRole('button', {
+        name: fr ? 'Construire le formulaire d’inscription' : 'Build registration form',
+        exact: true,
+      })
+      .click();
+    const builder = page.locator('[data-form-builder]');
+    await builder
+      .getByRole('button', { name: fr ? 'Ajouter un champ' : 'Add field', exact: true })
+      .click();
+    await builder.locator('[data-field=label] textarea').first().fill('Riot ID');
+    await builder
+      .getByRole('button', {
+        name: fr ? 'Publier cette définition' : 'Publish definition',
+        exact: true,
+      })
+      .click();
+    await expect(page.locator('[data-cms-feedback]')).toContainText(
+      fr ? 'Version publiée' : 'Published version',
+    );
+    await page.goto(`/${language}/admin/cms/media/?editionId=${editionId}`);
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: png });
+    await page
+      .getByLabel(fr ? 'Texte alternatif FR' : 'Alternative text FR', { exact: true })
+      .fill('Fixture');
+    await page
+      .getByLabel(fr ? 'Texte alternatif EN' : 'Alternative text EN', { exact: true })
+      .fill('Fixture');
+    const upload = page.waitForResponse(
+      (r) => r.url().includes('/api/cms/media?') && r.request().method() === 'POST',
+    );
+    await page
+      .getByRole('button', { name: fr ? 'Téléverser en privé' : 'Upload privately', exact: true })
+      .click();
+    const response = await upload;
+    expect(response.status()).toBe(200);
+    const asset = await response.json();
+    expect((await request.get(base + '/media/' + asset.id)).status()).toBe(404);
+    await expect(page.locator('[data-cms-list] img').first()).toBeVisible();
+    if (testInfo.project.name === 'mobile')
+      await expect(page.locator('.admin-menu')).not.toHaveAttribute('open', '');
+    await page.screenshot({ path: testInfo.outputPath('cms-media.png'), fullPage: true });
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.goto(`/${language}/admin/cms/general/`);
+    await expect(page.locator('select[name=editionId]').first()).toHaveValue(editionId);
+  });

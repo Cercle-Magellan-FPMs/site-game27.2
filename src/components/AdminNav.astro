@@ -1,0 +1,92 @@
+---
+import { accessible } from '../server/cms/service';
+import { t, type Language } from '../lib/i18n';
+const { lang } = Astro.props as { lang: Language };
+let context: Awaited<ReturnType<typeof accessible>> | undefined;
+try {
+  context = await accessible(Astro.locals.principal!);
+} catch {}
+const requested =
+  Astro.url.searchParams.get('editionId') || Astro.cookies.get('game-admin-edition')?.value;
+const selected =
+  context?.editions.find((e) => e.id === requested)?.id || context?.editions[0]?.id || '';
+const has = (permission: string) =>
+  context?.rights.some(
+    (r) => r.permission === permission && (r.scope === 'platform' || r.editionId === selected),
+  );
+const links = [
+  ['', t(lang, 'Tableau de bord', 'Dashboard'), 'admin.read'],
+  ['cms/editions/', t(lang, 'Éditions', 'Editions'), 'edition.manage'],
+  [
+    'cms/general/',
+    t(lang, 'Informations générales et tarifs', 'General information and pricing'),
+    'edition.manage',
+  ],
+  ['cms/tournaments/', t(lang, 'Tournois', 'Tournaments'), 'tournament.manage'],
+  [
+    'cms/pages/',
+    t(lang, 'Pages et informations pratiques', 'Pages and practical information'),
+    'edition.manage',
+  ],
+  ['cms/activities/', t(lang, 'Activités', 'Activities'), 'edition.manage'],
+  ['cms/schedule/', t(lang, 'Programme', 'Schedule'), 'content.manage'],
+  ['cms/sponsors/', t(lang, 'Sponsors et niveaux', 'Sponsors and tiers'), 'edition.manage'],
+  ['cms/faq/', t(lang, 'FAQ et règlements', 'FAQ and rules'), 'edition.manage'],
+  ['cms/media/', t(lang, 'Médiathèque', 'Media library'), 'media.manage'],
+  [
+    'cms/announcements/',
+    t(lang, 'Annonces et résultats', 'Announcements and results'),
+    'content.manage',
+  ],
+  ['#users', t(lang, 'Utilisateurs', 'Users'), 'roles.manage'],
+  ['#permissions', t(lang, 'Permissions', 'Permissions'), 'roles.manage'],
+  ['#audit', t(lang, 'Journal d’audit', 'Audit log'), 'admin.read'],
+  ['mail/', t(lang, 'Emails', 'Emails'), 'mail.manage'],
+];
+---
+
+{context && (
+  <aside class="admin-navigation">
+    <form method="get" class="admin-form">
+      <label>
+        {t(lang, 'Édition administrée', 'Selected edition')}
+        <select name="editionId">
+          {context.editions.map((e) => (
+            <option value={e.id} selected={e.id === selected}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button class="button small outline">{t(lang, 'Choisir', 'Select')}</button>
+    </form>
+    <details class="admin-menu" open>
+      <summary>{t(lang, 'Rubriques d’administration', 'Administration sections')}</summary>
+      <nav aria-label={t(lang, 'Menu administratif', 'Administration menu')} class="demo-tabs">
+        {links
+          .filter((l) => has(l[2]))
+          .map(([route, label]) => (
+            <a
+              href={`/${lang}/admin/${route.startsWith('#') ? '' : route}?editionId=${selected}${route.startsWith('#') ? route : ''}`}
+            >
+              {label}
+            </a>
+          ))}
+      </nav>
+    </details>
+    <p class="muted">
+      {t(
+        lang,
+        'Équipes, inscriptions, paiements et check-in : prochaines phases.',
+        'Teams, registration, payments and check-in: future phases.',
+      )}
+    </p>
+  </aside>
+)}
+
+<script>
+  if (matchMedia('(max-width: 700px)').matches)
+    document
+      .querySelectorAll<HTMLDetailsElement>('.admin-menu')
+      .forEach((menu) => (menu.open = false));
+</script>

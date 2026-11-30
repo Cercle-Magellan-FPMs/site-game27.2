@@ -30,11 +30,11 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npm run test:integration
       - name: Install backup test clients
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-18 age
+          sudo apt-get install -y postgresql-client-18 age poppler-utils
+      - run: npm run test:integration
       - run: npm run test:backup
       - run: npm run build
       - run: npx playwright install --with-deps chromium

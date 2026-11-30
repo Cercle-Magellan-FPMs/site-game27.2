@@ -40,8 +40,16 @@ Fin à 17 h le 7 mars 2027 selon la demande utilisateur ; français par défaut 
 
 ## Mise à jour phase 2
 
-Choix techniques désormais appliqués : PostgreSQL 18, Drizzle, Better Auth autonome, TOTP, comptes runtime/migration distincts et Mailpit privé. UUID stables mappés aux contenus historiques. Aucune vraie identité administrateur n’est créée automatiquement.
+Choix techniques désormais appliqués : PostgreSQL 18, Drizzle, Better Auth autonome, TOTP, comptes runtime/migration distincts et Gmail configuré depuis le panel. UUID stables mappés aux contenus historiques. Aucune vraie identité administrateur n’est créée automatiquement.
 
 Décision du porteur : pas encore de destination indépendante de sauvegarde ; préparer les commandes et la restauration, reporter la planification. Restent à choisir le stockage, la rétention, RPO/RTO, le propriétaire des clés de chiffrement et la supervision.
 
-À finaliser pour la bêta et avant les inscriptions événementielles : politique de confidentialité complète, durées par catégorie, procédure de suppression/export, responsable du traitement et règles concernant les mineurs. À la demande du porteur du projet, la création de comptes est ouverte à toutes les adresses sur GAME dev ; aucun code ni liste d’adresses n’est conservé. Le comité doit désormais configurer le compte Gmail d’envoi dans le panel. Les emails attendent cette configuration ; Mailpit n’est plus requis.
+À finaliser pour la bêta et avant les inscriptions événementielles : politique de confidentialité complète, durées par catégorie, procédure de suppression/export, responsable du traitement et règles concernant les mineurs. À la demande du porteur du projet, la création de comptes est ouverte à toutes les adresses sur GAME dev ; aucun code ni liste d’adresses n’est conservé. Gmail est configuré depuis le panel ; conserver ses secrets. La réception finale des emails reste à vérifier en recette métier ; Mailpit reste arrêté.
+
+## Après phase 3
+
+- GAME 27 : confirmer dates détaillées des activités/tournois, Counter-Strike, prix, sponsors actuels, récompenses et règlements manquants. Ne pas confondre les indications de l’affiche avec les coordonnées officielles validées.
+- Fonctionnel : valider les textes confidentialité/conservation, règles mineurs/remboursements et finalités des champs supplémentaires. Les comptes de bêta restent ouverts selon l’autorisation reçue ; aucune inscription événementielle n’est ouverte.
+- Technique : choisir stockage distant chiffré, planification/rétention/alertes, RPO/RTO et éventuelle migration S3 ; antivirus dédié à évaluer selon les usages des PDF.
+- Comité : remplir FR/EN, prix/conditions, niveaux et sponsors vérifiés, dates et points à réviser des copies, édition mise en avant et droits médias.
+- Responsables : confirmer paramètres de tournoi, traductions, règlements, programme associé et définitions de formulaires minimales. La soumission attend la phase 4.
