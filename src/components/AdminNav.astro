@@ -41,6 +41,17 @@ const links = [
   ['#users', t(lang, 'Utilisateurs', 'Users'), 'roles.manage'],
   ['#permissions', t(lang, 'Permissions', 'Permissions'), 'roles.manage'],
   ['#audit', t(lang, 'Journal d’audit', 'Audit log'), 'admin.read'],
+  [
+    'participants/events/',
+    t(lang, 'Participants au GAME', 'GAME participants'),
+    'registration.manage',
+  ],
+  ['participants/teams/', t(lang, 'Équipes', 'Teams'), 'registration.manage'],
+  [
+    'participants/entries/',
+    t(lang, 'Inscriptions aux tournois', 'Tournament entries'),
+    'entry.manage',
+  ],
   ['mail/', t(lang, 'Emails', 'Emails'), 'mail.manage'],
 ];
 ---
@@ -77,8 +88,8 @@ const links = [
     <p class="muted">
       {t(
         lang,
-        'Équipes, inscriptions, paiements et check-in : prochaines phases.',
-        'Teams, registration, payments and check-in: future phases.',
+        'Paiements, billets et check-in : prochaines phases.',
+        'Payments, tickets and check-in: future phases.',
       )}
     </p>
   </aside>

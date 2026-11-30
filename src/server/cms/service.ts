@@ -1,3 +1,8 @@
+import {
+  guardCmsMutation,
+  notifyCmsChange,
+  participationImpact,
+} from '../participation/cms-guards';
 import { and, eq, or, isNull, isNotNull, sql, desc, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
@@ -16,6 +21,11 @@ export type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[
 export const ZERO = '00000000-0000-0000-0000-000000000000';
 export const creatorRole = '27000000-0000-4000-8000-000000000024';
 export const cmsPermissions = [
+  'registration.manage',
+  'registration.export',
+  'entry.manage',
+  'entry.export',
+  'participant.communicate',
   'edition.read',
   'edition.manage',
   'edition.finance',
@@ -75,7 +85,11 @@ export async function resource(actor: Principal, id: string, includeDeleted = fa
     );
   if (!row) throw new AccessError('NOT_FOUND', 404);
   await permitResource(actor, row);
-  return { ...row, missing: missingTranslations(row.draft) };
+  return {
+    ...row,
+    missing: missingTranslations(row.draft),
+    impact: await participationImpact(getDb(), row.id, row.kind),
+  };
 }
 export async function accessible(actor: Principal) {
   const rights = await effectivePermissions(actor.user.id);
@@ -137,6 +151,28 @@ export async function accessible(actor: Principal) {
       editionId: r.editionId,
       tournamentId: r.tournamentId,
     })),
+    compatibilityTournaments: (
+      await getDb()
+        .select({
+          id: s.cmsResource.id,
+          editionId: s.cmsResource.editionId,
+          published: s.cmsResource.published,
+        })
+        .from(s.cmsResource)
+        .where(
+          and(
+            eq(s.cmsResource.kind, 'tournament'),
+            eq(s.cmsResource.state, 'published'),
+            isNull(s.cmsResource.deletedAt),
+            inArray(
+              s.cmsResource.editionId,
+              editions.map((e) => e.id),
+            ),
+          ),
+        )
+    )
+      .filter((t) => t.published?.visible && t.published?.confirmed)
+      .map((t) => ({ id: t.id, editionId: t.editionId, name: t.published!.name })),
     settings: await getDb()
       .select({ featuredEditionId: s.siteSettings.featuredEditionId })
       .from(s.siteSettings),
@@ -365,9 +401,12 @@ export async function saveResource(
     const changed = row.draft.proposedFeeCents !== data.proposedFeeCents;
     if (data.feeApproved && (!row.draft.feeApproved || changed))
       await authorize(actor, 'edition.finance', { editionId: row.editionId });
+    if (data.registrationEnabled !== (row.draft.registrationEnabled ?? false))
+      await authorize(actor, 'edition.manage', { editionId: row.editionId });
     if (changed) data.feeApproved = false;
   }
   return getDb().transaction(async (tx) => {
+    await guardCmsMutation(tx, row, data);
     const [updated] = await tx
       .update(s.cmsResource)
       .set({
@@ -414,6 +453,7 @@ export async function transition(
   }
   if (action === 'archive' && row.kind !== 'edition') throw new AccessError('INVALID_INPUT', 400);
   return getDb().transaction(async (tx) => {
+    await guardCmsMutation(tx, row, row.draft);
     const [locked] = await tx
       .select()
       .from(s.cmsResource)
@@ -488,6 +528,8 @@ export async function transition(
       })
       .where(eq(s.cmsResource.id, id))
       .returning();
+    if (['publish', 'withdraw', 'archive', 'delete'].includes(action))
+      await notifyCmsChange(tx, row, action);
     if (action === 'restore') await syncReferences(tx, updated, updated.draft, updated.published);
     if (action === 'delete')
       await tx.delete(s.mediaReference).where(eq(s.mediaReference.resourceId, id));
@@ -626,6 +668,7 @@ export async function duplicateEdition(
         start: null,
         end: null,
         priceCents: null,
+        registrationEnabled: false,
         registrationOpen: null,
         registrationClose: null,
       });
@@ -670,11 +713,13 @@ export async function duplicateEdition(
             d = {
               ...(child.draft as any),
               maxEntries: null,
+              registrationEnabled: false,
               registrationOpen: null,
               registrationClose: null,
               rosterDeadline: null,
               proposedFeeCents: null,
               feeApproved: false,
+              incompatibleTournamentIds: [],
               rewards: { fr: '', en: '' },
               ...(!options.include.includes('identity') ? { image: '', logo: '' } : {}),
               ...(!options.include.includes('rules')

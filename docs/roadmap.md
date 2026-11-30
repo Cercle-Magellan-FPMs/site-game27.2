@@ -4,7 +4,7 @@
 
 Site public FR/EN, fondation multi-éditions, design system, fiches tournois, états vides honnêtes pour les archives et photos non vérifiées, quatre maquettes, Docker, CI et documentation. Pas de collecte de coordonnées, compte, inscription ou paiement. Les contenus restent des fichiers structurés.
 
-## Phase 2 — Identité et sécurité (staging fermé)
+## Phase 2 — Identité et sécurité (bêta de comptes ouverte)
 
 PostgreSQL, Drizzle et migrations ; Better Auth email/mot de passe indépendant de tout SSO ; SMTP traduit, vérification email, récupération, changement email, révocation, profils et E.164. RBAC serveur par scope, MFA administrative et bootstrap CLI sécurisé.
 
@@ -44,4 +44,8 @@ La phase 3 CMS/éditions/tournois est décrite ci-dessous ; la validation confid
 
 CMS PostgreSQL, brouillons/publication, éditions et duplication contrôlée, tournois/rôles transactionnels, formulaires versionnés, contenus FR/EN, programme, sponsors/niveaux, médias privés/autorisés et archives dynamiques sont implémentés. Voir cms.md et phase-3-report.md pour la livraison et sa recette. Aucun compte, MFA, attribution ou secret Gmail ne doit être réinitialisé.
 
-La prochaine phase concerne inscriptions et équipes. Avant son activation : validation confidentialité/conservation, complétude des règlements/modalités, recette des rôles avec le comité et décision de sauvegarde indépendante. Aucun paiement, check-in, bracket ou Discord dans cette livraison.
+La phase 4 implémente désormais inscriptions et équipes avec activation réelle fermée. Avant son activation : validation confidentialité/conservation, complétude des règlements/modalités, recette des rôles avec le comité et décision de sauvegarde indépendante. Aucun paiement, check-in, bracket ou Discord dans cette livraison.
+
+## État phase 4
+
+Équipes, invitations, inscriptions GAME et tournois, compositions, formulaires privés versionnés, quotas/FIFO transactionnels, notifications/outbox et administration des participants sont implémentés. Voir phase-4-report.md et les quatre guides métier. LFT facultatif est reporté, faux par défaut. Aucun paiement/check-in/billet. Les trois drapeaux événementiels restent fermés à la livraison ; la création de comptes de bêta reste ouverte. Les étapes suivantes sont recette métier, validation confidentialité/conservation/modalités et sauvegardes indépendantes avant ouverture, puis phase 5 après décisions financières.

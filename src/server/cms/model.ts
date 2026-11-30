@@ -92,8 +92,16 @@ export const editionInput = z
       .string()
       .regex(/^[A-Z]{3}$/)
       .default('EUR'),
+    registrationEnabled: z.boolean().default(false),
     registrationOpen: date,
     registrationClose: date,
+    registrationValidation: z.enum(['automatic', 'manual']).default('manual'),
+    requiredProfileFields: z
+      .array(z.enum(['nickname', 'discord', 'phone']))
+      .max(3)
+      .default([]),
+    invitationTtlHours: z.number().int().min(1).max(168).default(48),
+    lftEnabled: z.boolean().default(false),
     visitorConditions: pair.default({ fr: '', en: '' }),
     participationConditions: pair.default({ fr: '', en: '' }),
     minorsConditions: pair.default({ fr: '', en: '' }),
@@ -137,6 +145,9 @@ export const tournamentInput = z
     maxPlayers: z.number().int().min(1).max(100).default(1),
     substitutes: z.number().int().min(0).max(100).default(0),
     maxEntries: z.number().int().min(1).nullable().default(null),
+    registrationEnabled: z.boolean().default(false),
+    eventRegistrationRequirement: z.enum(['accepted', 'submitted']).default('accepted'),
+    incompatibleTournamentIds: z.array(z.uuid()).max(100).default([]),
     registrationOpen: date,
     registrationClose: date,
     rosterDeadline: date,

@@ -1060,3 +1060,75 @@ input[type='hidden'] {
 .cms-media-card p {
   margin: 0;
 }
+
+[data-participation-content],
+[data-participation-detail],
+[data-participant-admin-detail] {
+  display: grid;
+  gap: 1.5rem;
+}
+[data-participation-toolbar],
+[data-participant-admin-toolbar] {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: end;
+  margin: 1.5rem 0;
+}
+[data-participation-toolbar] label,
+[data-participant-admin-toolbar] label {
+  display: grid;
+  gap: 0.4rem;
+}
+.participation-card {
+  min-width: 0;
+}
+.participation-card p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.participation-card .button {
+  margin: 0.4rem 0.4rem 0.4rem 0;
+}
+.participation-card .text-link {
+  display: inline-block;
+  margin: 0.5rem 1rem 0.5rem 0;
+}
+.participation-form {
+  margin: 1.5rem 0;
+  padding: 1.2rem;
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.participation-form label {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.participation-form fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  padding: 1rem;
+}
+.participation-form input:not([type='checkbox']),
+.participation-form select,
+.participation-form textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.participation-form input[type='checkbox'] {
+  justify-self: start;
+}
+.participation-form p,
+.participation-form dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.registration-status {
+  margin: 1rem 0;
+}
+.registration-status.compact .notice {
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+}

@@ -41,3 +41,9 @@ Deux éditeurs ne s’écrasent pas silencieusement : un conflit de révision im
 5. Publier un formulaire, le modifier et vérifier la conservation de sa première version.
 6. Charger une image, vérifier sa confidentialité avant approbation et publication du contenu ; retirer le contenu avant suppression du fichier.
 7. Ajouter programme, niveau et sponsor confirmé ; vérifier mobile/desktop et archives. Revenir à GAME 27 comme édition mise en avant si cette recette utilise une édition fictive.
+
+## Phase 4 — ouverture et impact des inscriptions
+
+L’édition ajoute `registrationEnabled`, mode de validation GAME, champs de profil requis et durée d’invitation. Le tournoi ajoute `registrationEnabled` (modification réservée au comité), condition d’inscription GAME et incompatibilités UUID au sein de l’édition. Les responsables conservent leurs modalités et quotas ; ils ne peuvent ouvrir seuls la collecte. Le verrou opérateur reste prioritaire. Les duplications réinitialisent les activations et incompatibilités ; aucune inscription, équipe, réponse ou notification n’est dupliquée.
+
+Les modifications affichent le nombre d’inscriptions concernées, conservent les historiques, refusent une baisse de quota sous les places acceptées et les paramètres invalidant un effectif accepté. Les changements significatifs publiés créent des notifications transactionnelles ; une simple sauvegarde de brouillon ne modifie pas la configuration publique. Une nouvelle version de formulaire ne force pas une réinterprétation des anciennes réponses : la demande de mise à jour d’une inscription est une action motivée distincte.

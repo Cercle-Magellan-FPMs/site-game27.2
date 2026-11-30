@@ -1,4 +1,5 @@
 ---
+import RegistrationStatus from '../../components/RegistrationStatus.astro';
 import Layout from '../../layouts/Layout.astro';
 import TournamentCards from '../../components/TournamentCards.astro';
 import { isLanguage, t, ui } from '../../lib/i18n';
@@ -124,7 +125,7 @@ const photos = edition && section === 'galerie' ? await contentRepository.photos
                   currency: edition.currency,
                 }).format(edition.priceCents / 100)}
         </p>
-        <p>{ui[lang].soon}</p>
+        <RegistrationStatus lang={lang} editionId={edition.id} />
         {[
           'visitorConditions',
           'participationConditions',
@@ -155,7 +156,11 @@ const photos = edition && section === 'galerie' ? await contentRepository.photos
     {section === 'tournois' && (
       <>
         <p class="notice">
-          {ui[lang].soon}.{' '}
+          {t(
+            lang,
+            'L’état des inscriptions est indiqué sur chaque fiche.',
+            'Registration status is shown on each tournament page.',
+          )}
           {t(
             lang,
             'Les règles, horaires et récompenses seront précisés sur chaque fiche.',

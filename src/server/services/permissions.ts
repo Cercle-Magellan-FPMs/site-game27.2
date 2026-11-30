@@ -166,6 +166,9 @@ export async function ensureTournamentRole(
       'media.manage',
       'media.publish',
       'form.manage',
+      'entry.manage',
+      'entry.export',
+      'participant.communicate',
     ]) {
       const [permission] = await tx
         .select()

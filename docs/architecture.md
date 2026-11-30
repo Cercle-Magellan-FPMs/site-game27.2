@@ -26,3 +26,7 @@ Better Auth reste indépendant de tout SSO. L’ouverture de la bêta et la vali
 ## Exploitation
 
 Migrations opérateur séparées, jamais au démarrage web ; comptes runtime/migration distincts. Docker multi-stage sous utilisateur non privilégié, Poppler pour neutraliser les PDF, Sharp pour images et miniatures. `/health` teste le processus ; `/ready` vérifie DB, schéma CMS, stockage et SMTP. Aucun service supplémentaire hors volume média sur GAME dev. Les inscriptions, équipes, paiements et check-in ne sont pas implémentés.
+
+## Phase 4 — services de participation
+
+`src/server/participation` sépare événements, équipes, inscriptions, cycle de vie, lecture, administration et notifications. Les API `/api/participation/*` appliquent sessions, origines, Zod, quotas de requêtes et permissions ; les services réappliquent les contrôles métier et transactions. Le CMS reste l’unique configuration éditoriale. Un verrou PostgreSQL par édition sérialise les mutations qui affectent capacité/compatibilité, y compris depuis le CMS. Aucune transaction ne dépend d’un appel SMTP. PostgreSQL sert aussi d’outbox, sans Redis ni nouveau service ; traitement intégré au SSR et commande opérateur. Voir registrations.md, teams.md, tournament-registrations.md et notifications.md.

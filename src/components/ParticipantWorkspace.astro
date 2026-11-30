@@ -1,0 +1,35 @@
+---
+import { t, type Language } from '../lib/i18n';
+const { lang, section = 'overview' } = Astro.props as { lang: Language; section?: string };
+const sections = [
+  ['overview', 'Vue d’ensemble', 'Overview'],
+  ['registrations', 'Mes inscriptions au GAME', 'My GAME registrations'],
+  ['teams', 'Mes équipes', 'My teams'],
+  ['invitations', 'Mes invitations', 'My invitations'],
+  ['tournaments', 'Mes tournois', 'My tournaments'],
+  ['forms', 'Mes formulaires', 'My forms'],
+  ['notifications', 'Mes notifications', 'My notifications'],
+  ['schedule', 'Mon planning', 'My schedule'],
+];
+---
+
+<nav class="demo-tabs" aria-label={t(lang, 'Espace participant', 'Participant space')}>
+  <a href={`/${lang}/account/profile/`}>{t(lang, 'Mon profil', 'My profile')}</a>
+  {sections.map(([key, fr, en]) => (
+    <a
+      href={key === 'overview' ? `/${lang}/account/` : `/${lang}/account/play/${key}/`}
+      aria-current={section === key ? 'page' : undefined}
+    >
+      {t(lang, fr, en)}
+    </a>
+  ))}
+</nav>
+<div data-participation data-section={section}>
+  <p role="status" data-participation-feedback></p>
+  <div data-participation-toolbar></div>
+  <div data-participation-content>
+    <p>{t(lang, 'Chargement de votre espace…', 'Loading your dashboard…')}</p>
+  </div>
+  <div data-participation-detail></div>
+</div>
+<script src="../scripts/participation.ts"></script>

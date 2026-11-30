@@ -36,22 +36,11 @@ try {
   });
   const check = new Pool({ connectionString: target.toString(), max: 1 });
   try {
-    for (const table of [
-      'app_user',
-      'edition',
-      'tournament',
-      'role_definition',
-      'role_assignment',
-      'audit_event',
-      'mail_configuration',
-      'cms_resource',
-      'cms_route',
-      'cms_import',
-      'form_version',
-      'media_asset',
-      'media_reference',
-      'site_settings',
-    ]) {
+    const tables = await pool.query<{ tablename: string }>(
+      "select tablename from pg_tables where schemaname='public' order by tablename",
+    );
+    for (const { tablename: table } of tables.rows) {
+      if (!/^[a-z_]+$/.test(table)) throw new Error('Unexpected table name');
       const a = await pool.query(`select count(*)::int n from "${table}"`),
         b = await check.query(`select count(*)::int n from "${table}"`);
       if (a.rows[0].n !== b.rows[0].n) throw new Error('Restored counts differ');
@@ -60,7 +49,7 @@ try {
     await check.end();
   }
   console.log(
-    'Encrypted backup and real PostgreSQL restoration verified; fourteen table counts match.',
+    'Encrypted backup and real PostgreSQL restoration verified; all application table counts match.',
   );
 } finally {
   await pool.query(`drop database "${restored}"`);

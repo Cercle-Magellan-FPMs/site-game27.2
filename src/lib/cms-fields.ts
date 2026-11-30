@@ -14,7 +14,9 @@ export type Field = {
     | 'links'
     | 'documents'
     | 'mediaIds'
-    | 'ranking';
+    | 'ranking'
+    | 'profile-fields'
+    | 'tournaments';
   options?: string[];
   nullable?: boolean;
 };
@@ -51,17 +53,33 @@ export const editionFields = [
   ),
   f('currency', 'Devise', 'Currency'),
   f(
-    'registrationOpen',
-    'Ouverture prévue des inscriptions (phase 4)',
-    'Planned registration opening (phase 4)',
-    'date',
+    'registrationEnabled',
+    'Autoriser explicitement les inscriptions (verrou exploitant également requis)',
+    'Explicitly allow registration (operator gate also required)',
+    'checkbox',
   ),
   f(
-    'registrationClose',
-    'Fermeture prévue des inscriptions (phase 4)',
-    'Planned registration closing (phase 4)',
-    'date',
+    'registrationValidation',
+    'Validation des inscriptions au GAME',
+    'GAME registration validation',
+    'select',
+    ['automatic', 'manual'],
   ),
+  f(
+    'requiredProfileFields',
+    'Champs de profil obligatoires à l’inscription',
+    'Required profile fields at registration',
+    'profile-fields',
+  ),
+  f(
+    'invitationTtlHours',
+    'Durée des invitations (heures, 1 à 168)',
+    'Invitation lifetime (hours, 1 to 168)',
+    'number',
+  ),
+
+  f('registrationOpen', 'Ouverture des inscriptions', 'Registration opening', 'date'),
+  f('registrationClose', 'Fermeture des inscriptions', 'Registration closing', 'date'),
   ...[
     'visitorConditions',
     'participationConditions',
@@ -134,6 +152,26 @@ export const tournamentFields = [
     'checkbox',
   ),
   f('mode', 'Mode de participation', 'Participation mode', 'select', ['individual', 'duo', 'team']),
+  f(
+    'registrationEnabled',
+    'Activer les inscriptions de ce tournoi (comité)',
+    'Enable tournament registration (committee)',
+    'checkbox',
+  ),
+  f(
+    'eventRegistrationRequirement',
+    'Inscription au GAME nécessaire',
+    'Required GAME registration',
+    'select',
+    ['accepted', 'submitted'],
+  ),
+  f(
+    'incompatibleTournamentIds',
+    'Tournois incompatibles',
+    'Incompatible tournaments',
+    'tournaments',
+  ),
+
   f('minPlayers', 'Joueurs minimum', 'Minimum players', 'number'),
   f('maxPlayers', 'Joueurs maximum', 'Maximum players', 'number'),
   f('substitutes', 'Remplaçants maximum', 'Maximum substitutes', 'number'),

@@ -50,3 +50,9 @@ Aucun compte, administrateur, paiement, équipe, inscription, bracket ou check-i
 Contraintes composées édition/tournoi, FK sur preuves et références, index de recherche/périmètre et unicité des ressources. Un trigger interdit UPDATE/DELETE des versions de formulaires publiées. Les migrations sont additives : aucun compte, session, MFA, rôle existant ou configuration Gmail n’est réinitialisé. `db:seed` complète les définitions de permissions sans remplacer les attributions existantes.
 
 Les prix sont des entiers en centimes ; null signifie inconnu, zéro signifie gratuit. Aucun quota global. Les quotas et fenêtres de tournois sont préparatoires et n’activent aucune inscription. Les résultats restent des contenus éditoriaux, sans brackets.
+
+## Phase 4 — onze tables supplémentaires
+
+33 tables applicatives après 0005–0008. EventRegistration unique(user,édition) ; Team avec capitaine unique et noms normalisés ; TeamMembership confirmé avec départ historisé ; TeamInvitation ciblée par compte ou empreinte HMAC d’email ; TournamentEntry individuel XOR équipe, état et version de formulaire ; EntryPlayer avec position, engagement actif, confirmation, première confirmation et empreinte du règlement ; FormResponse append-only par portée et version ; RegulationAcceptance append-only avec empreinte/instantané ; RegistrationHistory append-only ; Notification et NotificationOutbox transactionnelles.
+
+Les FK composées lient édition/tournoi/équipe/inscription/version. Les triggers différés imposent un capitaine confirmé actif et la cohérence des joueurs. Seuls les engagements confirmés actifs participent aux tests d’incompatibilité ; seules les inscriptions acceptées consomment une place. Les montants restent dans le CMS en centimes ; aucune table financière ajoutée. Les références média de logos restent privées et durables. Les identités, secrets et données Gmail existants ne sont pas recréés. Les booléens LFT sont inactifs, sans annuaire livré.

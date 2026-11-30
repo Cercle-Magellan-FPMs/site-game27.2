@@ -1,4 +1,5 @@
 import { and, eq, or, ilike, inArray, desc, sql, type SQL } from 'drizzle-orm';
+import { handleUnavailableUser } from '../participation/lifecycle';
 import { sendMail } from '../notifications/mail';
 import { mailReady } from '../notifications/readiness';
 import { getDb } from '../db';
@@ -225,6 +226,8 @@ export async function manageUser(
         .update(s.user)
         .set({ disabledAt: action === 'disable' ? new Date() : null, updatedAt: new Date() })
         .where(eq(s.user.id, targetId));
+    if (action === 'disable')
+      await handleUnavailableUser(tx, targetId, actor.user.id, 'account-disabled');
     if (action === 'reset-mfa') {
       await tx.delete(s.twoFactor).where(eq(s.twoFactor.userId, targetId));
       await tx.update(s.user).set({ twoFactorEnabled: false }).where(eq(s.user.id, targetId));

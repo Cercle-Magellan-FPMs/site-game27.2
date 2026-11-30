@@ -49,3 +49,15 @@ Avant chaque push : contrôler via Dokploy qu’aucun déploiement automatique d
 5. Contrôler les logs, empreintes des données préservées, persistance du volume après remplacement du conteneur, CPU/RAM/disque et versions des autres services.
 
 Rollback : redéployer l’image phase 2 sans supprimer DB, tables, volume ou clés ; la vitrine phase 2 utilisera alors ses anciens contenus statiques. Ne pas supprimer les migrations ni restaurer directement sur la base active. Répéter la restauration en environnement isolé avant une intervention de récupération. Aucun service SMTP supplémentaire ou Mailpit n’est démarré.
+
+## Phase 4 — procédure sans nouvelle infrastructure
+
+Réutiliser app, PG18, rôles runtime/migration et volume `/app/data/media` existants. Conserver exactement Gmail, clés, domaine, réseau, compte/signup et paramètres de collecte de profils. Ajouter uniquement `EVENT_REGISTRATIONS_ENABLED=false`, `NOTIFICATION_EMAILS_ENABLED=false`, `NOTIFICATION_WORKER_ENABLED=false`. Aucun worker séparé ni Redis. Les invitations/inscriptions restent fermées à la livraison ; les emails d’authentification fonctionnent normalement.
+
+1. Typage, suites unitaires, intégration PostgreSQL, restauration, build, Playwright et CI verts ; vérifier absence d’Auto Deploy vers dépôt/main avant chaque push.
+2. Sauvegarder paramètres privés et prendre une paire DB/médias chiffrée cohérente : suspendre brièvement seulement le réplica GAME dev pour figer les écritures, capturer dump et volume puis restaurer le réplica dans un finally. Ne toucher à aucun autre service. Consigner le même identifiant de snapshot et vérifier les deux archives.
+3. Restaurer DB et médias dans une base/répertoire isolés ; comparer empreintes des comptes/CMS/Gmail et checksums des fichiers. Ne jamais restaurer directement sur la base active.
+4. Exécuter les migrations additives 0005–0008 avec le rôle de migration puis le seed idempotent. Les migrations ne partent jamais du démarrage SSR. Vérifier les droits DML runtime et les contraintes nouvelles ; aucune clé ou donnée existante n’est remplacée.
+5. Déployer manuellement via Dokploy exclusivement GAME dev ; tester health/ready, HTTPS, FR/EN, refus des inscriptions désactivées, auth, volume et ressources. Comparer les services hors projet et empreintes des données préservées.
+
+Rollback de cette livraison, inscriptions encore vides/fermées : redéployer le commit phase 3 `cbefbb3` sans supprimer les tables, volume ou clés ; ses lectures CMS tolèrent les ajouts et aucun dossier d’inscription réel n’est à exploiter. Après ouverture réelle, utiliser une image phase 4 compatible ; un rollback phase 3 ne sait pas administrer ces inscriptions. Aucun downgrade destructif ni réinitialisation DB. Les modifications de contenu/rôles sont préservées par la migration additive. Sauvegarde distante planifiée toujours non configurée.

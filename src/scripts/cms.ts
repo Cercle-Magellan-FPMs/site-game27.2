@@ -240,6 +240,32 @@ function editorField(
     readers.set(spec.key, () => getters.map((get) => get()));
     return;
   }
+
+  if (spec.type === 'profile-fields' || spec.type === 'tournaments') {
+    const box = el('fieldset');
+    box.append(el('legend', title));
+    const options =
+      spec.type === 'profile-fields'
+        ? [
+            { value: 'nickname', label: label('Pseudo principal', 'Primary nickname') },
+            { value: 'discord', label: 'Discord' },
+            { value: 'phone', label: label('Téléphone', 'Phone') },
+          ]
+        : (context.compatibilityTournaments || [])
+            .filter((t: any) => t.editionId === editionId)
+            .map((t: any) => ({ value: t.id, label: t.name }));
+    const checks = options.map((option: any) => {
+      const check = textInput('', 'checkbox');
+      check.checked = Array.isArray(value) && value.includes(option.value);
+      box.append(inputLabel(option.label, check));
+      return { check, value: option.value };
+    });
+    parent.append(box);
+    readers.set(spec.key, () =>
+      checks.filter((c: any) => c.check.checked).map((c: any) => c.value),
+    );
+    return;
+  }
   let input: HTMLInputElement | HTMLSelectElement;
   if (spec.key === 'tierId')
     input = select(
@@ -264,6 +290,11 @@ function editorField(
               team: label('Équipe', 'Team'),
               automatic: label('Automatique', 'Automatic'),
               manual: label('Manuelle', 'Manual'),
+              accepted: label('Acceptée', 'Accepted'),
+              submitted: label(
+                'Soumise (en attente ou acceptée)',
+                'Submitted (pending or accepted)',
+              ),
             } as Record<string, string>
           )[v] || v,
       })),
@@ -293,6 +324,7 @@ function editorField(
             : 'text',
     );
   if (input instanceof HTMLInputElement && spec.type === 'checkbox') input.checked = !!value;
+  if (spec.key === 'registrationEnabled' && !has('edition.manage')) input.disabled = true;
   if (spec.key === 'feeApproved' && !has('edition.finance')) input.disabled = true;
   input.name = spec.key;
   parent.append(inputLabel(title + (spec.type === 'date' ? ` (${zone()})` : ''), input));
@@ -352,6 +384,10 @@ function blank(k: string) {
       timezone: 'Europe/Brussels',
       priceCents: null,
       currency: 'EUR',
+      registrationEnabled: false,
+      registrationValidation: 'manual',
+      requiredProfileFields: [],
+      invitationTtlHours: 48,
     };
   if (k === 'tournament')
     return {
@@ -367,6 +403,9 @@ function blank(k: string) {
       mode: 'individual',
       validation: 'manual',
       proposedFeeCents: null,
+      registrationEnabled: false,
+      eventRegistrationRequirement: 'accepted',
+      incompatibleTournamentIds: [],
     };
   return { title: { fr: '', en: '' }, description: { fr: '', en: '' }, blocks: [] };
 }
@@ -374,7 +413,7 @@ async function edit(row?: any, newKind = kind) {
   const target = root!.querySelector('[data-cms-editor]')!;
   target.replaceChildren();
   await loadMedia();
-  const data = structuredClone(row?.draft || blank(newKind));
+  const data = structuredClone({ ...blank(newKind), ...row?.draft });
   tierChoices = [];
   if (newKind === 'sponsor') {
     let next = 1,
@@ -400,6 +439,16 @@ async function edit(row?: any, newKind = kind) {
         : label('Créer un contenu', 'Create content'),
     ),
   );
+  if (row?.impact?.registrations)
+    form.append(
+      el(
+        'p',
+        label(
+          'Attention : des inscriptions existent. Les quotas et compositions acceptées sont protégés ; toute publication significative notifie les personnes concernées.',
+          'Existing registrations: quotas and accepted rosters are protected; significant publications notify affected participants.',
+        ),
+      ),
+    );
   const readers = new Map<string, () => any>();
   let keyInput: HTMLInputElement | undefined;
   if (!row && !['edition', 'tournament'].includes(newKind)) {

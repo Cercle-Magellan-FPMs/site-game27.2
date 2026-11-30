@@ -1,0 +1,63 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { accessible } from '../../../../server/cms/service';
+import { isLanguage, t } from '../../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const section = Astro.params.section!;
+if (!['events', 'entries', 'teams'].includes(section)) return new Response(null, { status: 404 });
+let context;
+try {
+  context = await accessible(Astro.locals.principal!);
+} catch {
+  Astro.response.status = 403;
+}
+const requested =
+  Astro.url.searchParams.get('editionId') || Astro.cookies.get('game-admin-edition')?.value;
+const editionId =
+  context?.editions.find((e) => e.id === requested)?.id || context?.editions[0]?.id || '';
+const canView = context?.rights.some(
+  (r) =>
+    r.permission === (section === 'entries' ? 'entry.manage' : 'registration.manage') &&
+    (r.scope === 'platform' || r.editionId === editionId),
+);
+if (!canView) Astro.response.status = 403;
+---
+
+<Layout
+  lang={lang}
+  title={t(lang, 'Administration des participants', 'Participant administration')}
+>
+  <header class="page-header">
+    <p class="eyebrow">GAME / {t(lang, 'PARTICIPANTS', 'PARTICIPANTS')}</p>
+    <h1>{t(lang, 'Administration des participants', 'Participant administration')}</h1>
+    <p>
+      {t(
+        lang,
+        'Accès limité à vos éditions et tournois. Aucune intervention ne remplace une confirmation personnelle.',
+        'Access is limited to your editions and tournaments. Administrative actions never replace personal confirmation.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} />
+    {canView ? (
+      <div data-participant-admin data-section={section} data-edition-id={editionId}>
+        <p role="status" data-participant-admin-feedback></p>
+        <div data-participant-admin-toolbar></div>
+        <div data-participant-admin-list></div>
+        <div data-participant-admin-detail></div>
+      </div>
+    ) : (
+      <p class="notice">
+        {t(
+          lang,
+          'Accès refusé. Vérifiez votre MFA et vos attributions.',
+          'Access denied. Check MFA and role assignments.',
+        )}
+      </p>
+    )}
+  </section>
+  <script src="../../../../scripts/participant-admin.ts"></script>
+</Layout>

@@ -1,0 +1,33 @@
+---
+import { publicRegistrationState } from '../server/participation/read';
+import { participationLabel } from '../lib/participation-i18n';
+import { t, type Language } from '../lib/i18n';
+const {
+  lang,
+  editionId,
+  tournamentId,
+  compact = false,
+} = Astro.props as { lang: Language; editionId: string; tournamentId?: string; compact?: boolean };
+const availability = await publicRegistrationState(editionId, tournamentId);
+---
+
+<div class:list={['registration-status', { compact }]}>
+  <p class="notice" data-registration-state={availability.state}>
+    {participationLabel(lang, availability.state)}
+  </p>
+  {'remaining' in availability && availability.remaining !== null && (
+    <p>
+      {t(lang, 'Places disponibles :', 'Available places:')} {availability.remaining}
+    </p>
+  )}
+  {!compact && (
+    <a
+      class="button outline"
+      href={`/${lang}/account/play/${tournamentId ? 'tournaments' : 'registrations'}/${tournamentId ? '?tournamentId=' + tournamentId : ''}`}
+    >
+      {availability.open
+        ? t(lang, 'Préparer mon inscription', 'Prepare my registration')
+        : t(lang, 'Mon espace participant', 'My participant dashboard')}
+    </a>
+  )}
+</div>

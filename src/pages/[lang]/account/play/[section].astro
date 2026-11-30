@@ -1,0 +1,35 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import ParticipantWorkspace from '../../../../components/ParticipantWorkspace.astro';
+import { isLanguage, t } from '../../../../lib/i18n';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const section = Astro.params.section!;
+const sections = [
+  'registrations',
+  'teams',
+  'invitations',
+  'tournaments',
+  'forms',
+  'notifications',
+  'schedule',
+];
+if (!sections.includes(section)) return new Response(null, { status: 404 });
+---
+
+<Layout lang={lang} title={t(lang, 'Mon espace participant', 'My participant dashboard')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / {t(lang, 'ESPACE PARTICIPANT', 'PARTICIPANT SPACE')}</p>
+    <h1>{t(lang, 'Mon espace participant', 'My participant dashboard')}</h1>
+    <p>
+      {t(
+        lang,
+        'Votre compte, votre inscription au GAME et vos tournois sont indépendants.',
+        'Your account, GAME registration and tournament entries are separate.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <ParticipantWorkspace lang={lang} section={section} />
+  </section>
+</Layout>

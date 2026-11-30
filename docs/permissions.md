@@ -43,3 +43,9 @@ Créer ou dupliquer une édition exige explicitement `edition.create` au niveau 
 Toute écriture exige MFA effective et réauthentification récente. La publication exige content.publish ; l’approbation des médias exige media.publish et une référence de droits. Un changement de frais de tournoi annule son approbation, réaccordée uniquement par le comité. Contrôles serveur identiques pour les accès directs API et les prévisualisations ; les médias privés n’acceptent pas une simple connaissance de leur UUID.
 
 Créations, duplication, publications, archivage, prix, réglages, versions de formulaires, médias et permissions sont audités sans copie intégrale du contenu ou des coordonnées.
+
+## Phase 4 — participants
+
+Permissions `registration.manage`/`registration.export` à l’édition et `entry.manage`/`entry.export`/`participant.communicate` au tournoi (héritage comité de l’édition, superadmin global). Le seed complète les rôles existants et ensureTournamentRole prépare les nouveaux ; aucune ancienne attribution dupliquée. La MFA effectivement utilisée et la réauthentification récente restent nécessaires pour décisions sensibles, exceptions, messages et exports. Aucun cache de permission : retrait immédiat.
+
+Capitaine : permission métier d’une équipe seulement ; sélection de membres confirmés, réponses collectives, soumission et annulation. Un joueur confirme uniquement sa participation, ses réponses et ses règlements. Une invitation ne s’accepte que par sa cible vérifiée. Un responsable ne consulte aucune coordonnée d’un joueur n’ayant jamais confirmé dans son tournoi et n’accède pas aux réponses d’un autre tournoi. Les contrôles UUID/édition/tournoi se font dans les services et routes HTTP, pas seulement dans la navigation.

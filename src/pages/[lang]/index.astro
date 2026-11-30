@@ -1,4 +1,5 @@
 ---
+import RegistrationStatus from '../../components/RegistrationStatus.astro';
 import Layout from '../../layouts/Layout.astro';
 import CmsItems from '../../components/CmsItems.astro';
 import TournamentCards from '../../components/TournamentCards.astro';
@@ -47,7 +48,7 @@ const titleWords = (copy(edition.heroTitle) || edition.name).split(/\s+/);
           {t(lang, 'Comment participer ?', 'How to participate?')}
         </a>
       </div>
-      <p class="hero-note">{ui[lang].soon}</p>
+      <RegistrationStatus lang={lang} editionId={edition.id} />
     </div>
     <div class="poster-wrap">
       <div class="poster-label" aria-hidden="true">

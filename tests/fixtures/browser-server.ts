@@ -6,6 +6,8 @@ import { spawn } from 'node:child_process';
 import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
 import { createServer } from 'node:http';
+if (!new URL(process.env.TEST_DATABASE_URL || '').pathname.endsWith('/game_test'))
+  throw new Error('Browser tests require an isolated game_test database');
 const messages: { to: string; subject: string; text: string }[] = [];
 const smtp = new SMTPServer({
   authOptional: true,
@@ -42,6 +44,9 @@ const child = spawn(process.execPath, ['dist/server/entry.mjs'], {
     APP_ENV: 'test',
     PUBLIC_SIGNUP_ENABLED: 'true',
     REAL_DATA_COLLECTION_ENABLED: 'true',
+    EVENT_REGISTRATIONS_ENABLED: 'true',
+    NOTIFICATION_EMAILS_ENABLED: 'false',
+    NOTIFICATION_WORKER_ENABLED: 'false',
     SMTP_DELIVERY_MODE: 'capture',
     SMTP_HOST: '127.0.0.1',
     SMTP_PORT: '2526',

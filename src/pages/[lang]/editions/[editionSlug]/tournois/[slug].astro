@@ -1,6 +1,7 @@
 ---
 import { missingTranslations } from '../../../../../server/cms/model';
 import CmsItems from '../../../../../components/CmsItems.astro';
+import RegistrationStatus from '../../../../../components/RegistrationStatus.astro';
 import Layout from '../../../../../layouts/Layout.astro';
 import { contentRepository } from '../../../../../lib/content-repository';
 import { isLanguage, t, ui } from '../../../../../lib/i18n';
@@ -83,14 +84,8 @@ const fields = [
     <p class="intro">{copy(item.description)}</p>
   </header>
   <section class="page-content">
-    <p class="notice">
-      {ui[lang].soon}.{' '}
-      {t(
-        lang,
-        'Aucune inscription n’est enregistrée depuis cette page.',
-        'No registration is recorded from this page.',
-      )}
-    </p>
+    <RegistrationStatus lang={lang} editionId={edition!.id} tournamentId={item!.id} />
+
     <dl class="detail-list">
       {fields.map(([label, value]) => (
         <div>

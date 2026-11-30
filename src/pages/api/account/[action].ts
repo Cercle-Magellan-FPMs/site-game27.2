@@ -7,6 +7,7 @@ import { getDb } from '../../../server/db';
 import * as s from '../../../server/db/schema';
 import { baseRoles } from '../../../server/db/resource-ids';
 import { body, failure } from '../../../server/http';
+import { handleUnavailableUser } from '../../../server/participation/lifecycle';
 import { updateProfile } from '../../../server/services/profile';
 import { effectivePermissions } from '../../../server/services/permissions';
 import { limit } from '../../../server/services/rate-limit';
@@ -99,15 +100,14 @@ export const POST: APIRoute = async ({ request, params }) => {
             .update(s.user)
             .set({ deletionRequestedAt: new Date(), disabledAt: new Date() })
             .where(eq(s.user.id, p.user.id));
+          await handleUnavailableUser(tx, p.user.id, p.user.id, 'account-deletion-requested');
           await tx.delete(s.session).where(eq(s.session.userId, p.user.id));
-          await tx
-            .insert(s.auditEvent)
-            .values({
-              actorId: p.user.id,
-              targetUserId: p.user.id,
-              action: 'user.deletion-requested',
-              resourceId: p.user.id,
-            });
+          await tx.insert(s.auditEvent).values({
+            actorId: p.user.id,
+            targetUserId: p.user.id,
+            action: 'user.deletion-requested',
+            resourceId: p.user.id,
+          });
         });
         break;
       }

@@ -35,3 +35,11 @@ Les mêmes exigences MFA et origine HTTP protègent les routes CMS. Les révisio
 Les blocs sont structurés et échappés ; aucun HTML/CSS/JS arbitraire. Les lectures publiques filtrent état, version publiée, suppression et visibilité des parents. Les routes privées et médias sont no-store, les réponses staging noindex. Les PDF conservent une CSP sandbox spécifique et sont téléchargés après aplatissement. Limites, encodage des images, retrait des métadonnées, références et preuves privées sont détaillés dans media-storage.md.
 
 Les champs de formulaire acceptent uniquement une liste de types/contraintes et finalités de jeu, avec interdiction des libellés secrets/sensibles et vérification humaine nécessaire. Aucun formulaire d’inscription n’accepte encore de soumission. Aucun changement d’ouverture ou de collecte n’accompagne cette phase.
+
+## Phase 4 — collecte événementielle et invariants
+
+Les nouvelles inscriptions réelles restent fermées par verrou opérateur, indépendamment de l’ouverture existante des comptes. Les activations comité utilisent le CMS publié et les dates ne suffisent pas. Les routes de participation vérifient origine/CSRF, compte actif/vérifié, permissions métier, MFA administrative, réauthentification et rate limiting. Les mutations sensibles sont transactionnelles, verrouillées par édition et auditées sans copie de réponses/coordonnées. Invitations ciblées, HMAC email, réponse anti-énumération, durée bornée et usage unique ; pas d’annuaire email.
+
+Les réponses privées ne sont visibles que par leur auteur et les responsables autorisés du tournoi ; le capitaine ne voit que la confirmation. Exports à colonnes sélectionnées et cellules neutralisées ; audit sans contenu. Les logos ne sont accessibles qu’aux membres actuels et au comité autorisé. La désactivation/suppression demandée transfère le capitaine ou dissout et retire les participations, sans purge automatique des historiques. Les durées et bases légales de conservation doivent encore être validées. Acceptation du règlement distincte de la confidentialité.
+
+LFT et listes publiques restent inactifs. Les tests emploient game_test et un SMTP simulé ; aucune recette automatisée n’envoie de notification aux vrais comptes. Voir notifications.md pour les garanties et limites de livraison SMTP.

@@ -1,0 +1,2 @@
+ALTER TABLE "event_registration" ADD COLUMN "looking_for_team" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "team" ADD COLUMN "looking_for_players" boolean DEFAULT false NOT NULL;

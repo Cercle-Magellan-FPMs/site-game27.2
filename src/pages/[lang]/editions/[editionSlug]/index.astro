@@ -1,5 +1,6 @@
 ---
 import { missingTranslations } from '../../../../server/cms/model';
+import RegistrationStatus from '../../../../components/RegistrationStatus.astro';
 import Layout from '../../../../layouts/Layout.astro';
 import TournamentCards from '../../../../components/TournamentCards.astro';
 import { contentRepository } from '../../../../lib/content-repository';
@@ -36,13 +37,7 @@ const items = await contentRepository.listTournaments(edition.id);
         <h2>{edition.venue[lang] || edition.venue.fr}</h2>
         <p>{edition.address}</p>
         <p>{edition.description[lang] || edition.description.fr}</p>
-        <p class="notice">
-          {t(
-            lang,
-            'Inscriptions événementielles non disponibles.',
-            'Event registration is not available.',
-          )}
-        </p>
+        <RegistrationStatus lang={lang} editionId={edition.id} />
         <a class="button" href={`/${lang}/editions/${edition.slug}/infos/`}>
           {t(lang, 'Informations pratiques', 'Practical information')}
         </a>

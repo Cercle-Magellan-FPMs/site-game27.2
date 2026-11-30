@@ -1,9 +1,11 @@
+import { ensureNotificationWorker } from './server/participation/notifications';
 import { accessible } from './server/cms/service';
 import { backendConfig } from './server/config';
 import { ContentUnavailableError } from './server/cms/repository';
 import { requireUser } from './server/auth/context';
 import { defineMiddleware } from 'astro:middleware';
 export const onRequest = defineMiddleware(async (context, next) => {
+  ensureNotificationWorker();
   if (context.url.pathname === '/')
     return context.redirect(
       context.cookies.get('game-language')?.value === 'en' ? '/en/' : '/fr/',

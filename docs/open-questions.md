@@ -53,3 +53,12 @@ Décision du porteur : pas encore de destination indépendante de sauvegarde ; p
 - Technique : choisir stockage distant chiffré, planification/rétention/alertes, RPO/RTO et éventuelle migration S3 ; antivirus dédié à évaluer selon les usages des PDF.
 - Comité : remplir FR/EN, prix/conditions, niveaux et sponsors vérifiés, dates et points à réviser des copies, édition mise en avant et droits médias.
 - Responsables : confirmer paramètres de tournoi, traductions, règlements, programme associé et définitions de formulaires minimales. La soumission attend la phase 4.
+
+## Après phase 4 — conditions encore ouvertes
+
+- Informations GAME 27 : règlements/modalités FR/EN définitifs, mineurs, annulations, prix/gratuité, horaires, périodes, critères et confirmations de tournois (Counter-Strike inchangé).
+- Décisions fonctionnelles : validations GAME/tournois, profils réellement nécessaires, quotas facultatifs, remplaçants, incompatibilités et responsabilités ; rétention/base légale des réponses, preuves, historiques et notifications. LFT facultatif reporté et inactif.
+- Décisions techniques/opérationnelles : stockage indépendant et planification des sauvegardes, fréquence, rétention, RPO/RTO, alertes d’outbox/DB/SMTP, recette Gmail autorisée, revue de charge avant ouverture.
+- Comité : publier les informations et choisir les activations par édition/tournoi après validation, rôles avec MFA et passation. Aucune activation automatique par dates ou duplication.
+- Responsables : formulaire publié, effectifs, calendrier/verrouillage, validation, attente, règles/éligibilité, incompatibilités et cas d’exception. Les paramètres financiers généraux restent au comité.
+- Exploitant : ouvrir séparément les trois drapeaux événementiels après revue ; ne pas modifier l’ouverture existante des comptes. Les données réelles d’inscription demeurent désactivées dans cette livraison.

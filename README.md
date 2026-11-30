@@ -1,8 +1,8 @@
 # GAME — plateforme multi-éditions
 
-Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN, comptes, MFA, RBAC par UUID et CMS multi-éditions (phase 3). Aucun SSO externe.
+Astro SSR Node, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Site public FR/EN, comptes, MFA, RBAC par UUID et CMS multi-éditions, équipes et inscriptions (phase 4). Aucun SSO externe.
 
-Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Les membres `comitee` peuvent configurer Gmail depuis le panel de leur édition ; le superadministrateur conserve cet accès. Gmail est déjà configuré sur GAME dev et reste conservé. Inscriptions au GAME, équipes et paiements ne sont pas implémentés.
+Le déploiement autorisé reste exclusivement **Site GAME dev**. La bêta accepte la création de comptes pour toutes les adresses, sans invitation ni liste d’adresses. La vérification email reste obligatoire et les comptes publics reçoivent uniquement `user`. Les membres `comitee` peuvent configurer Gmail depuis le panel de leur édition ; le superadministrateur conserve cet accès. Gmail est déjà configuré sur GAME dev et reste conservé. Les équipes et inscriptions sont implémentées mais les nouvelles inscriptions événementielles restent désactivées à la livraison. Les paiements ne sont pas implémentés.
 
 ## Installation
 
@@ -49,7 +49,7 @@ Les tests média exigent Poppler (`pdfinfo`, `pdftocairo`, `PDF_BIN_DIR` si néc
 
 ## Exploitation
 
-- `/health` : processus ; `/ready` : connexion DB, schéma CMS présent, stockage média accessible en écriture et SMTP joignable.
+- `/health` : processus ; `/ready` : connexion DB, schéma CMS et outbox présents, stockage média accessible en écriture et SMTP joignable.
 - `/{fr|en}/account/` : compte, profil et sécurité.
 - `/{fr|en}/admin/` : CMS, utilisateurs, rôles, Gmail et audit ; MFA effective requise.
 - Staging : `APP_ENV=staging`, `PUBLIC_SIGNUP_ENABLED=true`, `REAL_DATA_COLLECTION_ENABLED=true` pour la bêta ouverte. Les valeurs par défaut de `.env.example` ferment les créations de comptes. Gmail se configure dans `/{lang}/admin/mail/`. Aucun Mailpit n’est requis ; sans SMTP configuré, `/ready` reste à 503 et l’interface précise cette attente.
@@ -58,3 +58,11 @@ Les tests média exigent Poppler (`pdfinfo`, `pdftocairo`, `PDF_BIN_DIR` si néc
 Lire [authentification](docs/authentication.md), [sécurité](docs/security.md), [sauvegardes/restauration](docs/backup-restore.md), [déploiement](docs/deployment.md), [architecture](docs/architecture.md), [permissions](docs/permissions.md) et [questions ouvertes](docs/open-questions.md).
 
 Aucune destination de sauvegarde indépendante n’est encore configurée. Les outils et un test réel de restauration sont fournis ; aucune sauvegarde automatisée hors site n’est revendiquée.
+
+## Phase 4 — inscriptions fermées à la livraison
+
+La création de comptes reste ouverte sur GAME dev. Les inscriptions réelles nécessitent **à la fois** `EVENT_REGISTRATIONS_ENABLED=true`, la collecte autorisée, l’activation publiée par le comité de l’édition et du tournoi, leur publication/confirmation et des périodes ouvertes. À la livraison, le verrou opérateur et les activations nouvelles restent fermés. Aucune date CMS ne suffit à les ouvrir.
+
+L’espace participant contient inscriptions, équipes, invitations ciblées, tournois, formulaires privés, notifications et planning CMS. Le panel dispose de listes paginées, décisions, exceptions motivées, exports sélectionnés et communication. Les règles s’appliquent aux services et aux API, avec MFA administrative et périmètres UUID. Aucun paiement ni billet opérationnel.
+
+Les emails événementiels utilisent une outbox PostgreSQL et Gmail existant. `NOTIFICATION_EMAILS_ENABLED` et `NOTIFICATION_WORKER_ENABLED` restent `false` à la livraison ; les emails d’authentification continuent normalement. Aucun nouveau service n’est nécessaire. Voir [inscriptions](docs/registrations.md), [équipes](docs/teams.md), [tournois](docs/tournament-registrations.md), [notifications](docs/notifications.md) et [rapport de phase 4](docs/phase-4-report.md).

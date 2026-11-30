@@ -330,6 +330,7 @@ export const formVersion = pgTable(
   },
   (t) => [
     unique('form_version_number').on(t.tournamentId, t.version),
+    unique('form_version_tournament_id').on(t.tournamentId, t.id),
     check('form_state', sql`${t.state} in ('draft','published')`),
   ],
 );
@@ -379,3 +380,368 @@ export const cmsImport = pgTable('cms_import', {
   key: text('key').primaryKey(),
   createdAt: date('created_at').notNull().defaultNow(),
 });
+
+// Phase 4: accounts, event registrations and tournament entries remain distinct.
+export const eventRegistration = pgTable(
+  'event_registration',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    state: text('state').notNull().default('pending'),
+    lookingForTeam: boolean('looking_for_team').notNull().default(false),
+    submittedAt: date('submitted_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+    decidedBy: text('decided_by').references(() => user.id),
+  },
+  (t) => [
+    unique('event_registration_user').on(t.editionId, t.userId),
+    unique('event_registration_scope').on(t.editionId, t.id),
+    index('event_registration_state').on(t.editionId, t.state),
+    check(
+      'event_registration_state_check',
+      sql`${t.state} in ('pending','accepted','rejected','cancelled')`,
+    ),
+  ],
+);
+export const team = pgTable(
+  'team',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    captainUserId: text('captain_user_id').references(() => user.id),
+    state: text('state').notNull().default('active'),
+    lookingForPlayers: boolean('looking_for_players').notNull().default(false),
+    logoKey: text('logo_key'),
+    logoThumbnailKey: text('logo_thumbnail_key'),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('team_scope').on(t.editionId, t.id),
+    uniqueIndex('team_active_name')
+      .on(t.editionId, t.nameKey)
+      .where(sql`${t.state}='active'`),
+    index('team_captain').on(t.captainUserId),
+    check('team_state_check', sql`${t.state} in ('active','dissolved')`),
+    check('team_captain_required', sql`${t.state}<>'active' or ${t.captainUserId} is not null`),
+  ],
+);
+export const teamMembership = pgTable(
+  'team_membership',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    teamId: uuid('team_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    joinedAt: date('joined_at').notNull().defaultNow(),
+    leftAt: date('left_at'),
+  },
+  (t) => [
+    unique('team_membership_user').on(t.teamId, t.userId),
+    unique('team_membership_scope').on(t.editionId, t.teamId, t.userId),
+    foreignKey({ columns: [t.editionId, t.teamId], foreignColumns: [team.editionId, team.id] }),
+    index('team_membership_user_index').on(t.userId),
+  ],
+);
+export const teamInvitation = pgTable(
+  'team_invitation',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    teamId: uuid('team_id').notNull(),
+    invitedBy: text('invited_by')
+      .notNull()
+      .references(() => user.id),
+    targetUserId: text('target_user_id').references(() => user.id),
+    targetEmailHash: text('target_email_hash'),
+    state: text('state').notNull().default('pending'),
+    expiresAt: date('expires_at').notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+    answeredAt: date('answered_at'),
+  },
+  (t) => [
+    unique('team_invitation_scope').on(t.editionId, t.id),
+    foreignKey({ columns: [t.editionId, t.teamId], foreignColumns: [team.editionId, team.id] }),
+    check('invitation_target', sql`(${t.targetUserId} is null) <> (${t.targetEmailHash} is null)`),
+    check(
+      'invitation_state',
+      sql`${t.state} in ('pending','accepted','declined','revoked','expired')`,
+    ),
+    index('invitation_recipient').on(t.targetUserId, t.state),
+    index('invitation_email_recipient').on(t.targetEmailHash, t.state),
+    index('invitation_team').on(t.teamId, t.state),
+  ],
+);
+export const tournamentEntry = pgTable(
+  'tournament_entry',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    tournamentId: uuid('tournament_id').notNull(),
+    individualUserId: text('individual_user_id').references(() => user.id),
+    teamId: uuid('team_id'),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    mode: text('mode').notNull(),
+    state: text('state').notNull().default('draft'),
+    formVersionId: uuid('form_version_id'),
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    revision: integer('revision').notNull().default(1),
+    createdAt: date('created_at').notNull().defaultNow(),
+    submittedAt: date('submitted_at'),
+    waitlistedAt: date('waitlisted_at'),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+    decidedBy: text('decided_by').references(() => user.id),
+  },
+  (t) => [
+    unique('entry_scope').on(t.editionId, t.tournamentId, t.id),
+    unique('entry_edition_scope').on(t.editionId, t.id),
+    unique('entry_tournament_scope').on(t.tournamentId, t.id),
+    unique('entry_team_scope').on(t.id, t.teamId),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+    foreignKey({ columns: [t.editionId, t.teamId], foreignColumns: [team.editionId, team.id] }),
+    foreignKey({
+      columns: [t.tournamentId, t.formVersionId],
+      foreignColumns: [formVersion.tournamentId, formVersion.id],
+    }),
+    check(
+      'entry_state',
+      sql`${t.state} in ('draft','pending','accepted','waitlisted','rejected','cancelled','disqualified')`,
+    ),
+    check(
+      'entry_owner',
+      sql`(${t.mode}='individual' and ${t.individualUserId} is not null and ${t.teamId} is null) or (${t.mode} in ('duo','team') and ${t.individualUserId} is null and ${t.teamId} is not null)`,
+    ),
+    uniqueIndex('entry_active_individual')
+      .on(t.tournamentId, t.individualUserId)
+      .where(sql`${t.state} in ('draft','pending','accepted','waitlisted')`),
+    uniqueIndex('entry_active_team')
+      .on(t.tournamentId, t.teamId)
+      .where(sql`${t.state} in ('draft','pending','accepted','waitlisted')`),
+    index('entry_capacity').on(t.tournamentId, t.state, t.waitlistedAt, t.id),
+  ],
+);
+export const entryPlayer = pgTable(
+  'entry_player',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    tournamentId: uuid('tournament_id').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    teamId: uuid('team_id'),
+    position: text('position').notNull(),
+    active: boolean('active').notNull().default(false),
+    confirmedAt: date('confirmed_at'),
+    initialConfirmationAt: date('initial_confirmation_at'),
+    eligibilityConfirmed: boolean('eligibility_confirmed').notNull().default(false),
+    regulationHash: text('regulation_hash'),
+    withdrawnAt: date('withdrawn_at'),
+  },
+  (t) => [
+    unique('entry_player_user').on(t.entryId, t.userId),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId, t.entryId],
+      foreignColumns: [tournamentEntry.editionId, tournamentEntry.tournamentId, tournamentEntry.id],
+    }),
+    foreignKey({
+      columns: [t.entryId, t.teamId],
+      foreignColumns: [tournamentEntry.id, tournamentEntry.teamId],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.teamId, t.userId],
+      foreignColumns: [teamMembership.editionId, teamMembership.teamId, teamMembership.userId],
+    }),
+    uniqueIndex('entry_player_active')
+      .on(t.tournamentId, t.userId)
+      .where(sql`${t.active}`),
+    index('entry_player_personal').on(t.userId, t.entryId),
+    check('entry_player_position', sql`${t.position} in ('starter','substitute')`),
+    check(
+      'entry_player_confirmation',
+      sql`not ${t.active} or (${t.confirmedAt} is not null and ${t.eligibilityConfirmed} and ${t.regulationHash} is not null)`,
+    ),
+  ],
+);
+export const formResponse = pgTable(
+  'form_response',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    tournamentId: uuid('tournament_id').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    formVersionId: uuid('form_version_id').notNull(),
+    userId: text('user_id'),
+    scope: text('scope').notNull(),
+    revision: integer('revision').notNull(),
+    answers: jsonb('answers').$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.tournamentId, t.entryId],
+      foreignColumns: [tournamentEntry.editionId, tournamentEntry.tournamentId, tournamentEntry.id],
+    }),
+    foreignKey({
+      columns: [t.tournamentId, t.formVersionId],
+      foreignColumns: [formVersion.tournamentId, formVersion.id],
+    }),
+    foreignKey({
+      columns: [t.entryId, t.userId],
+      foreignColumns: [entryPlayer.entryId, entryPlayer.userId],
+    }),
+    check(
+      'form_response_scope',
+      sql`(${t.scope}='individual' and ${t.userId} is not null) or (${t.scope}='collective' and ${t.userId} is null)`,
+    ),
+    uniqueIndex('form_response_revision').on(
+      t.entryId,
+      t.formVersionId,
+      t.scope,
+      sql`coalesce(${t.userId},'')`,
+      t.revision,
+    ),
+  ],
+);
+export const regulationAcceptance = pgTable(
+  'regulation_acceptance',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    tournamentId: uuid('tournament_id'),
+    hash: text('hash').notNull(),
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    language: text('language').notNull(),
+    acceptedAt: date('accepted_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+    uniqueIndex('regulation_acceptance_version').on(
+      t.userId,
+      t.editionId,
+      sql`coalesce(${t.tournamentId},'00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.hash,
+    ),
+    check('regulation_language', sql`${t.language} in ('fr','en')`),
+  ],
+);
+export const registrationHistory = pgTable(
+  'registration_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    tournamentId: uuid('tournament_id'),
+    eventRegistrationId: uuid('event_registration_id'),
+    teamId: uuid('team_id'),
+    entryId: uuid('entry_id'),
+    invitationId: uuid('invitation_id'),
+    actorId: text('actor_id').references(() => user.id),
+    action: text('action').notNull(),
+    reason: text('reason'),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.eventRegistrationId],
+      foreignColumns: [eventRegistration.editionId, eventRegistration.id],
+    }),
+    foreignKey({ columns: [t.editionId, t.teamId], foreignColumns: [team.editionId, team.id] }),
+    foreignKey({
+      columns: [t.editionId, t.entryId],
+      foreignColumns: [tournamentEntry.editionId, tournamentEntry.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.invitationId],
+      foreignColumns: [teamInvitation.editionId, teamInvitation.id],
+    }),
+    index('registration_history_scope').on(t.editionId, t.createdAt),
+  ],
+);
+export const notification = pgTable(
+  'notification',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    tournamentId: uuid('tournament_id'),
+    teamId: uuid('team_id'),
+    entryId: uuid('entry_id'),
+    kind: text('kind').notNull(),
+    dedupKey: text('dedup_key').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: date('created_at').notNull().defaultNow(),
+    readAt: date('read_at'),
+  },
+  (t) => [
+    unique('notification_dedup').on(t.userId, t.dedupKey),
+    foreignKey({
+      columns: [t.editionId, t.tournamentId],
+      foreignColumns: [tournament.editionId, tournament.id],
+    }),
+    foreignKey({ columns: [t.editionId, t.teamId], foreignColumns: [team.editionId, team.id] }),
+    foreignKey({
+      columns: [t.editionId, t.entryId],
+      foreignColumns: [tournamentEntry.editionId, tournamentEntry.id],
+    }),
+    index('notification_inbox').on(t.userId, t.createdAt),
+  ],
+);
+export const notificationOutbox = pgTable(
+  'notification_outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .unique()
+      .references(() => notification.id),
+    state: text('state').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: date('next_attempt_at').notNull().defaultNow(),
+    lockedAt: date('locked_at'),
+    leaseId: uuid('lease_id'),
+    sentAt: date('sent_at'),
+    lastErrorCode: text('last_error_code'),
+  },
+  (t) => [
+    check('outbox_state', sql`${t.state} in ('pending','sending','sent','dead','discarded')`),
+    index('outbox_dispatch').on(t.state, t.nextAttemptAt),
+  ],
+);

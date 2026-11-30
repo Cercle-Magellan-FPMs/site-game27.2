@@ -21,6 +21,9 @@ export function backendConfig() {
   return {
     ...c,
     origin: new URL(c.baseUrl).origin,
+    eventRegistrationsEnabled:
+      boolean(process.env.EVENT_REGISTRATIONS_ENABLED) &&
+      boolean(process.env.REAL_DATA_COLLECTION_ENABLED),
     publicSignup:
       boolean(process.env.PUBLIC_SIGNUP_ENABLED) &&
       boolean(process.env.REAL_DATA_COLLECTION_ENABLED),

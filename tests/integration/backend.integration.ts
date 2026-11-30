@@ -1,3 +1,14 @@
+import * as events4 from '../../src/server/participation/events';
+import * as teams4 from '../../src/server/participation/teams';
+import * as entries4 from '../../src/server/participation/entries';
+import * as lifecycle4 from '../../src/server/participation/lifecycle';
+import * as admin4 from '../../src/server/participation/admin';
+import * as read4 from '../../src/server/participation/read';
+import * as notifications4 from '../../src/server/participation/notifications';
+import {
+  GET as participationGet,
+  POST as participationPost,
+} from '../../src/pages/api/participation/[action]';
 import * as cms from '../../src/server/cms/service';
 import * as cmsMedia from '../../src/server/cms/media';
 import { importCms } from '../../src/server/cms/import';
@@ -1196,5 +1207,996 @@ describe('PDF safety and recovery', () => {
       },
       stdio: 'pipe',
     });
+  });
+});
+
+async function openEdition4(
+  r: Awaited<ReturnType<typeof root>>,
+  overrides: Record<string, unknown> = {},
+) {
+  const row = await cms.createResource(r.p, {
+    kind: 'edition',
+    data: {
+      ...baseEdition(),
+      registrationEnabled: true,
+      registrationValidation: 'automatic',
+      registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+      registrationClose: new Date(Date.now() + 86400000).toISOString(),
+      rules: { fr: 'Règlement fictif', en: 'Fictional rules' },
+      ...overrides,
+    },
+  });
+  return cms.transition(r.p, row.id, 'publish', row.revision);
+}
+async function openTournament4(
+  r: Awaited<ReturnType<typeof root>>,
+  e: Awaited<ReturnType<typeof openEdition4>>,
+  overrides: Record<string, unknown> = {},
+) {
+  const row = await cms.createResource(r.p, {
+    kind: 'tournament',
+    editionId: e.id,
+    data: {
+      name: 'Fictional game',
+      slug: 'game-' + randomUUID(),
+      description: { fr: 'Jeu fictif', en: 'Fictional game' },
+      confirmed: true,
+      visible: true,
+      registrationEnabled: true,
+      registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+      registrationClose: new Date(Date.now() + 86400000).toISOString(),
+      validation: 'automatic',
+      rules: { fr: 'Règles du jeu', en: 'Game rules' },
+      ...overrides,
+    },
+  });
+  return cms.transition(r.p, row.id, 'publish', row.revision);
+}
+async function registered4(e: Awaited<ReturnType<typeof openEdition4>>) {
+  const a = await account();
+  await events4.registerEvent(a.p, e.id, true);
+  return a;
+}
+async function solo4(
+  a: Awaited<ReturnType<typeof account>>,
+  t: Awaited<ReturnType<typeof openTournament4>>,
+) {
+  const entry = await entries4.createEntry(a.p, t.id);
+  await entries4.confirmPlayer(a.p, entry.id, {}, true, true);
+  return entry;
+}
+async function join4(
+  cap: Awaited<ReturnType<typeof account>>,
+  player: Awaited<ReturnType<typeof account>>,
+  teamId: string,
+) {
+  await teams4.invitePlayer(cap.p, teamId, { playerId: player.p.user.id });
+  const [i] = await getDb()
+    .select()
+    .from(s.teamInvitation)
+    .where(
+      and(
+        eq(s.teamInvitation.teamId, teamId),
+        eq(s.teamInvitation.targetUserId, player.p.user.id),
+        eq(s.teamInvitation.state, 'pending'),
+      ),
+    );
+  await teams4.answerInvitation(player.p, i.id, 'accept');
+  return i;
+}
+async function participationHttp4(
+  c: Client,
+  action: string,
+  data?: unknown,
+  query: Record<string, string> = {},
+) {
+  const request = new Request(
+    origin + '/api/participation/' + action + '?' + new URLSearchParams(query),
+    {
+      method: data ? 'POST' : 'GET',
+      headers: c.headers(),
+      body: data ? JSON.stringify(data) : undefined,
+    },
+  );
+  return (data ? participationPost : participationGet)({
+    request,
+    params: { action },
+    url: new URL(request.url),
+  } as never);
+}
+describe('Phase 4 participation, teams and real PostgreSQL concurrency', () => {
+  beforeEach(() => {
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'true';
+    process.env.NOTIFICATION_EMAILS_ENABLED = 'false';
+    process.env.NOTIFICATION_WORKER_ENABLED = 'false';
+  });
+  afterEach(() => {
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'false';
+  });
+  it('keeps account signup independent from two explicit registration activation gates', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await account();
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'false';
+    expect((await read4.publicRegistrationState(e.id)).open).toBe(false);
+    expect(
+      (await participationHttp4(a.c, 'event-register', { editionId: e.id, acceptRegulation: true }))
+        .status,
+    ).toBe(409);
+    const another = await account();
+    expect(another.p.user.emailVerified).toBe(true);
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'true';
+    let closed = await cms.saveResource(
+      r.p,
+      e.id,
+      { ...e.draft, registrationEnabled: false },
+      e.revision,
+    );
+    closed = await cms.transition(r.p, closed.id, 'publish', closed.revision);
+    await expect(events4.registerEvent(a.p, e.id, true)).rejects.toThrow(
+      'EVENT_REGISTRATIONS_DISABLED',
+    );
+  });
+  it('registers once without any tournament or global quota and records explicit immutable acceptance', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await account();
+    await expect(events4.registerEvent(a.p, e.id, false)).rejects.toThrow(
+      'REGULATION_ACCEPTANCE_REQUIRED',
+    );
+    const first = await events4.registerEvent(a.p, e.id, true),
+      again = await events4.registerEvent(a.p, e.id, true);
+    expect(first.id).toBe(again.id);
+    expect(first.state).toBe('accepted');
+    expect(await getDb().select().from(s.tournamentEntry)).toHaveLength(0);
+    const acceptances = await getDb()
+      .select()
+      .from(s.regulationAcceptance)
+      .where(eq(s.regulationAcceptance.userId, a.p.user.id));
+    expect(acceptances).toHaveLength(1);
+    await expect(
+      getDb()
+        .delete(s.regulationAcceptance)
+        .where(eq(s.regulationAcceptance.id, acceptances[0].id)),
+    ).rejects.toThrow();
+  });
+  it('requires configured profile fields and reacceptance of changed rules, even after the general window closes', async () => {
+    const r = await root(),
+      e = await openEdition4(r, { requiredProfileFields: ['phone'] }),
+      a = await account();
+    await expect(events4.registerEvent(a.p, e.id, true)).rejects.toThrow('PROFILE_INCOMPLETE');
+    await a.c.account('profile', {
+      firstName: 'Fictional',
+      lastName: 'Test',
+      phone: '+32470123456',
+      phoneCountry: 'BE',
+      language: 'fr',
+    });
+    await events4.registerEvent(a.p, e.id, true);
+    let changed = await cms.saveResource(
+      r.p,
+      e.id,
+      {
+        ...e.draft,
+        rules: { fr: 'Nouveau règlement', en: 'New rules' },
+        registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+        registrationClose: new Date(Date.now() - 1000).toISOString(),
+      },
+      e.revision,
+    );
+    changed = await cms.transition(r.p, changed.id, 'publish', changed.revision);
+    const t = await openTournament4(r, changed);
+    await expect(entries4.createEntry(a.p, t.id)).rejects.toThrow('EVENT_RULES_CHANGED');
+    await events4.registerEvent(a.p, e.id, true);
+    expect(await entries4.createEntry(a.p, t.id)).toBeTruthy();
+  });
+  it('supports manual event decisions without manufacturing acceptance or accessing another edition', async () => {
+    const r = await root(),
+      e = await openEdition4(r, { registrationValidation: 'manual' }),
+      a = await registered4(e),
+      other = await openEdition4(r),
+      c = await account();
+    await enableMfa(c.c);
+    const [reg] = await getDb()
+      .select()
+      .from(s.eventRegistration)
+      .where(eq(s.eventRegistration.userId, a.p.user.id));
+    expect(reg.state).toBe('pending');
+    await assignRole(r.p, { userId: c.p.user.id, roleId: baseRoles.comitee, editionId: other.id });
+    expect(
+      (
+        await participationHttp4(c.c, 'admin-event', {
+          id: reg.id,
+          action: 'accept',
+          reason: 'Fictional decision',
+        })
+      ).status,
+    ).toBe(403);
+    await events4.decideEvent(r.p, reg.id, 'accept', 'Verified fictional case');
+    expect(
+      (
+        await getDb()
+          .select()
+          .from(s.regulationAcceptance)
+          .where(eq(s.regulationAcceptance.userId, a.p.user.id))
+      ).length,
+    ).toBe(1);
+  });
+  it('binds invitations to their recipient and requires explicit acceptance, refusal, revocation and expiry', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      wrong = await account();
+    const t = await teams4.createTeam(cap.p, e.id, 'Pixels ' + randomUUID().slice(0, 6));
+    await teams4.invitePlayer(cap.p, t.id, { playerId: a.p.user.id });
+    let [i] = await getDb()
+      .select()
+      .from(s.teamInvitation)
+      .where(eq(s.teamInvitation.teamId, t.id));
+    await expect(teams4.answerInvitation(wrong.p, i.id, 'accept')).rejects.toThrow('NOT_FOUND');
+    expect((await teams4.teamDetail(cap.p, t.id)).members).toHaveLength(1);
+    await teams4.answerInvitation(a.p, i.id, 'decline');
+    await expect(teams4.answerInvitation(a.p, i.id, 'accept')).rejects.toThrow('INVITATION_USED');
+    await teams4.invitePlayer(cap.p, t.id, { playerId: a.p.user.id });
+    [i] = await getDb()
+      .select()
+      .from(s.teamInvitation)
+      .where(and(eq(s.teamInvitation.teamId, t.id), eq(s.teamInvitation.state, 'pending')));
+    await getDb()
+      .update(s.teamInvitation)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(s.teamInvitation.id, i.id));
+    await expect(teams4.answerInvitation(a.p, i.id, 'accept')).rejects.toThrow(
+      'INVITATION_EXPIRED',
+    );
+    await teams4.revokeInvitation(cap.p, i.id);
+    const accepted = await join4(cap, a, t.id);
+    await expect(teams4.answerInvitation(a.p, accepted.id, 'accept')).rejects.toThrow(
+      'INVITATION_USED',
+    );
+    expect((await teams4.teamDetail(cap.p, t.id)).members).toHaveLength(2);
+  });
+  it('does not expose email membership through invitation results or captain views', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      team = await teams4.createTeam(cap.p, e.id, 'Email Team');
+    expect(await teams4.invitePlayer(cap.p, team.id, { email: a.email })).toEqual(
+      await teams4.invitePlayer(cap.p, team.id, { email: 'unknown@example.invalid' }),
+    );
+    const detail = await teams4.teamDetail(cap.p, team.id);
+    expect(JSON.stringify(detail)).not.toContain(a.email);
+    expect(JSON.stringify(detail)).not.toContain('targetEmailHash');
+    const inbox = await read4.participantState(a.p);
+    expect(inbox.invitations).toHaveLength(1);
+    await teams4.answerInvitation(a.p, inbox.invitations[0].id, 'accept');
+  });
+  it('transfers the captain atomically under competing requests and refuses an unconfirmed captain or captain departure', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      b = await registered4(e),
+      team = await teams4.createTeam(cap.p, e.id, 'Atomic Team');
+    await expect(teams4.transferCaptain(cap.p, team.id, a.p.user.id)).rejects.toThrow(
+      'TEAM_MEMBERSHIP_REQUIRED',
+    );
+    await expect(teams4.leaveTeam(cap.p, team.id)).rejects.toThrow('CAPTAIN_TRANSFER_REQUIRED');
+    await join4(cap, a, team.id);
+    await join4(cap, b, team.id);
+    const result = await Promise.allSettled([
+      teams4.transferCaptain(cap.p, team.id, a.p.user.id),
+      teams4.transferCaptain(cap.p, team.id, b.p.user.id),
+    ]);
+    expect(result.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const current = await teams4.findTeam(getDb(), team.id);
+    expect([a.p.user.id, b.p.user.id]).toContain(current.captainUserId);
+    await teams4.leaveTeam(cap.p, team.id);
+    expect(
+      (await teams4.teamDetail(current.captainUserId === a.p.user.id ? a.p : b.p, team.id)).members,
+    ).toHaveLength(2);
+  });
+  it('repairs captain roles on administrative disable, dissolving only when no confirmed replacement exists', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      solo = await registered4(e),
+      t = await teams4.createTeam(cap.p, e.id, 'Captain Recovery'),
+      last = await teams4.createTeam(solo.p, e.id, 'Last Captain');
+    await join4(cap, a, t.id);
+    await manageUser(r.p, cap.p.user.id, 'disable');
+    expect((await teams4.findTeam(getDb(), t.id)).captainUserId).toBe(a.p.user.id);
+    await manageUser(r.p, solo.p.user.id, 'disable');
+    expect((await teams4.findTeam(getDb(), last.id)).state).toBe('dissolved');
+  });
+  it('requires every selected player, freezes a roster snapshot and never lets the captain see private individual answers', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      sub = await registered4(e),
+      t = await openTournament4(r, e, {
+        mode: 'team',
+        minPlayers: 2,
+        maxPlayers: 2,
+        substitutes: 1,
+      }),
+      team = await teams4.createTeam(cap.p, e.id, 'Private Answers');
+    await join4(cap, a, team.id);
+    await join4(cap, sub, team.id);
+    const individual = randomUUID(),
+      collective = randomUUID();
+    const field = (id: string, scope: string) => ({
+      id,
+      scope,
+      type: 'short-text',
+      label: { fr: 'Stratégie', en: 'Strategy' },
+      description: { fr: '', en: '' },
+      required: true,
+      order: 0,
+      purpose: 'game-id',
+    });
+    await cms.saveForm(
+      r.p,
+      t.id,
+      { fields: [field(individual, 'individual'), field(collective, 'collective')] },
+      true,
+    );
+    const entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [
+      { userId: cap.p.user.id, position: 'starter' },
+      { userId: a.p.user.id, position: 'starter' },
+      { userId: sub.p.user.id, position: 'substitute' },
+    ]);
+    expect(JSON.stringify(await admin4.adminEntryDetail(r.p, entry.id))).not.toContain(a.email);
+    await entries4.collectiveResponse(cap.p, entry.id, { [collective]: 'Team tactic' });
+    await entries4.confirmPlayer(cap.p, entry.id, { [individual]: 'Own answer' }, true, true);
+    await expect(entries4.submitEntry(cap.p, entry.id)).rejects.toThrow(
+      'PLAYER_CONFIRMATION_REQUIRED',
+    );
+    await entries4.confirmPlayer(
+      a.p,
+      entry.id,
+      { [individual]: 'private-marker-other-player' },
+      true,
+      true,
+    );
+    await entries4.confirmPlayer(
+      sub.p,
+      entry.id,
+      { [individual]: 'Substitute answer' },
+      true,
+      true,
+    );
+    const accepted = await entries4.submitEntry(cap.p, entry.id);
+    expect(accepted.state).toBe('accepted');
+    expect(accepted.snapshot.roster as unknown[]).toHaveLength(3);
+    expect(JSON.stringify(await entries4.entryDetail(cap.p, entry.id))).not.toContain(
+      'private-marker-other-player',
+    );
+    expect(JSON.stringify(await admin4.adminEntryDetail(r.p, entry.id))).toContain(
+      'private-marker-other-player',
+    );
+    await teams4.leaveTeam(a.p, team.id);
+    expect((await entries4.findEntry(getDb(), entry.id)).snapshot.roster).toEqual(
+      accepted.snapshot.roster,
+    );
+  });
+  it('supports solo registration and rejects duplicates and configured incompatibilities without imposing a global tournament limit', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t1 = await openTournament4(r, e),
+      t2 = await openTournament4(r, e, { incompatibleTournamentIds: [t1.id] }),
+      t3 = await openTournament4(r, e);
+    const first = await solo4(a, t1);
+    await entries4.submitEntry(a.p, first.id);
+    expect((await participationHttp4(a.c, 'entry-create', { tournamentId: t1.id })).status).toBe(
+      409,
+    );
+    const incompatible = await entries4.createEntry(a.p, t2.id);
+    await expect(entries4.confirmPlayer(a.p, incompatible.id, {}, true, true)).rejects.toThrow(
+      'INCOMPATIBLE_TOURNAMENT',
+    );
+    expect((await entries4.submitEntry(a.p, (await solo4(a, t3)).id)).state).toBe('accepted');
+  });
+  it('serializes competing last-place submissions on real separate PostgreSQL connections and promotes FIFO deterministically', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      t = await openTournament4(r, e, { maxEntries: 1, waitingList: true }),
+      a = await registered4(e),
+      b = await registered4(e),
+      c = await registered4(e);
+    const roster = await Promise.all([solo4(a, t), solo4(b, t), solo4(c, t)]);
+    const results = await Promise.all(
+      roster.map((x, i) => entries4.submitEntry([a, b, c][i].p, x.id)),
+    );
+    expect(results.filter((x) => x.state === 'accepted')).toHaveLength(1);
+    expect(results.filter((x) => x.state === 'waitlisted')).toHaveLength(2);
+    const queue = await getDb()
+      .select()
+      .from(s.tournamentEntry)
+      .where(eq(s.tournamentEntry.state, 'waitlisted'))
+      .orderBy(s.tournamentEntry.waitlistedAt, s.tournamentEntry.id);
+    const accepted = results.find((x) => x.state === 'accepted')!,
+      owner = [a, b, c].find((x) => x.p.user.id === accepted.individualUserId)!;
+    await entries4.cancelEntry(owner.p, accepted.id);
+    expect((await entries4.findEntry(getDb(), queue[0].id)).state).toBe('accepted');
+    const [{ count }] = await getDb()
+      .select({ count: sql<number>`count(*)::int` })
+      .from(s.tournamentEntry)
+      .where(eq(s.tournamentEntry.state, 'accepted'));
+    expect(count).toBe(1);
+  });
+  it('keeps manual waitlist promotion subject to approval and handles simultaneous promotions once', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      t = await openTournament4(r, e, { maxEntries: 1, waitingList: true, validation: 'manual' }),
+      a = await registered4(e),
+      b = await registered4(e),
+      c = await registered4(e);
+    const first = await solo4(a, t);
+    await entries4.submitEntry(a.p, first.id);
+    await entries4.decideEntry(r.p, first.id, 'accept', 'Fictional approval');
+    const second = await solo4(b, t),
+      third = await solo4(c, t);
+    await entries4.submitEntry(b.p, second.id);
+    await entries4.submitEntry(c.p, third.id);
+    await entries4.cancelEntry(a.p, first.id);
+    expect((await entries4.findEntry(getDb(), second.id)).state).toBe('waitlisted');
+    const result = await Promise.allSettled([
+      entries4.decideEntry(r.p, second.id, 'promote', 'Manual queue review'),
+      entries4.decideEntry(r.p, third.id, 'promote', 'Manual queue review'),
+    ]);
+    expect(result.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect((await entries4.findEntry(getDb(), second.id)).state).toBe('accepted');
+  });
+  it('synchronizes quota publication with submissions and prevents reducing below allocated places', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      t = await openTournament4(r, e, { maxEntries: 2, waitingList: true }),
+      a = await registered4(e),
+      b = await registered4(e);
+    await entries4.submitEntry(a.p, (await solo4(a, t)).id);
+    const second = await solo4(b, t);
+    await Promise.allSettled([
+      entries4.submitEntry(b.p, second.id),
+      (async () => {
+        const changed = await cms.saveResource(
+          r.p,
+          t.id,
+          { ...t.draft, maxEntries: 1 },
+          t.revision,
+        );
+        return cms.transition(r.p, changed.id, 'publish', changed.revision);
+      })(),
+    ]);
+    const current = await cms.resource(r.p, t.id),
+      count = await getDb()
+        .select()
+        .from(s.tournamentEntry)
+        .where(eq(s.tournamentEntry.state, 'accepted'));
+    expect(Number(current.published!.maxEntries)).toBeGreaterThanOrEqual(count.length);
+    if (count.length === 2)
+      await expect(
+        cms.saveResource(r.p, t.id, { ...current.draft, maxEntries: 1 }, current.revision),
+      ).rejects.toThrow('QUOTA_BELOW_ACCEPTED');
+  });
+  it('refuses unconfirmed, unpublished or closed tournament registrations without deleting existing entries', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t = await openTournament4(r, e),
+      entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    await cms.transition(r.p, t.id, 'withdraw', t.revision);
+    expect((await entries4.findEntry(getDb(), entry.id)).state).toBe('accepted');
+    expect((await read4.publicRegistrationState(e.id, t.id)).open).toBe(false);
+    await expect(entries4.createEntry(a.p, t.id)).rejects.toThrow('REGISTRATION_CLOSED');
+    const unconfirmed = await openTournament4(r, e, { confirmed: false });
+    await expect(entries4.createEntry(a.p, unconfirmed.id)).rejects.toThrow('REGISTRATION_CLOSED');
+    const closed = await openTournament4(r, e, {
+      registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+      registrationClose: new Date(Date.now() - 1000).toISOString(),
+    });
+    await expect(entries4.createEntry(a.p, closed.id)).rejects.toThrow('REGISTRATION_CLOSED');
+  });
+  it('enforces own-scope admin HTTP access, private responses and selected-column CSV export with formula neutralization', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t = await openTournament4(r, e),
+      other = await openTournament4(r, e),
+      entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    const c = await account();
+    await enableMfa(c.c);
+    const [role] = await getDb()
+      .select()
+      .from(s.roleDefinition)
+      .where(eq(s.roleDefinition.tournamentId, t.id));
+    await assignRole(r.p, {
+      userId: c.p.user.id,
+      roleId: role.id,
+      editionId: e.id,
+      tournamentId: t.id,
+    });
+    const response = await participationHttp4(c.c, 'admin-entry', undefined, { id: entry.id });
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await response.json())).toContain(a.email);
+    const foreign = await registered4(e),
+      foreignEntry = await solo4(foreign, other);
+    expect(
+      (await participationHttp4(c.c, 'admin-entry', undefined, { id: foreignEntry.id })).status,
+    ).toBe(403);
+    expect(
+      (await participationHttp4(c.c, 'admin-query', { editionId: e.id, kind: 'events' })).status,
+    ).toBe(403);
+    expect((await participationHttp4(foreign.c, 'entry', undefined, { id: entry.id })).status).toBe(
+      404,
+    );
+    await getDb().update(s.user).set({ firstName: '=1+1' }).where(eq(s.user.id, a.p.user.id));
+    const csv = await admin4.exportParticipants(await c.c.principal(), e.id, t.id, [
+      'firstName',
+      'nickname',
+    ]);
+    expect(csv).toContain('"\'=1+1"');
+    expect(csv).not.toContain(a.email);
+    await getDb()
+      .delete(s.roleAssignment)
+      .where(and(eq(s.roleAssignment.userId, c.p.user.id), eq(s.roleAssignment.roleId, role.id)));
+    expect((await participationHttp4(c.c, 'admin-entry', undefined, { id: entry.id })).status).toBe(
+      403,
+    );
+  });
+  it('persists and deduplicates notification tasks; failed SMTP does not roll back registrations and retries are leased', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e);
+    const [reg] = await getDb()
+      .select()
+      .from(s.eventRegistration)
+      .where(eq(s.eventRegistration.userId, a.p.user.id));
+    expect(reg.state).toBe('accepted');
+    await getDb().transaction(async (tx) => {
+      await notifications4.notify(tx, a.p.user.id, 'actions-required', 'dedup-fixture', {
+        editionId: e.id,
+      });
+      await notifications4.notify(tx, a.p.user.id, 'actions-required', 'dedup-fixture', {
+        editionId: e.id,
+      });
+    });
+    expect(
+      await getDb()
+        .select()
+        .from(s.notification)
+        .where(eq(s.notification.dedupKey, 'dedup-fixture')),
+    ).toHaveLength(1);
+    await notifications4.processNotificationBatch({
+      deliver: async () => {
+        throw Error('Simulated SMTP failure');
+      },
+    });
+    expect(
+      (
+        await getDb().select().from(s.eventRegistration).where(eq(s.eventRegistration.id, reg.id))
+      )[0].state,
+    ).toBe('accepted');
+    const queued = await getDb().select().from(s.notificationOutbox);
+    expect(queued.every((x) => x.state === 'pending' && x.attempts === 1)).toBe(true);
+    let delivered = 0;
+    const deliver = async () => {
+      delivered++;
+    };
+    const now = new Date(Date.now() + 60000);
+    await Promise.all([
+      notifications4.processNotificationBatch({ deliver, limit: 1, now }),
+      notifications4.processNotificationBatch({ deliver, limit: 1, now }),
+    ]);
+    expect(delivered).toBe(2);
+    expect(
+      (await getDb().select().from(s.notificationOutbox)).every((x) => x.state === 'sent'),
+    ).toBe(true);
+  });
+  it('checks origins on participation routes and rejects fake confirmations of somebody else', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      b = await registered4(e),
+      t = await openTournament4(r, e),
+      entry = await solo4(a, t);
+    expect(
+      (
+        await participationHttp4(b.c, 'entry-confirm', {
+          id: entry.id,
+          answers: {},
+          acceptRegulation: true,
+          eligibilityConfirmed: true,
+        })
+      ).status,
+    ).toBe(404);
+    const request = new Request(origin + '/api/participation/team-create', {
+      method: 'POST',
+      headers: { ...Object.fromEntries(a.c.headers()), origin: 'https://attacker.invalid' },
+      body: JSON.stringify({ editionId: e.id, name: 'Forbidden team' }),
+    });
+    expect(
+      (
+        await participationPost({
+          request,
+          params: { action: 'team-create' },
+          url: new URL(request.url),
+        } as never)
+      ).status,
+    ).toBe(403);
+  });
+});
+
+describe('Phase 4 locked rosters, version upgrades and account lifecycle', () => {
+  beforeEach(() => {
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'true';
+    process.env.NOTIFICATION_EMAILS_ENABLED = 'false';
+    process.env.NOTIFICATION_WORKER_ENABLED = 'false';
+  });
+  afterEach(() => {
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'false';
+  });
+  it('uses distinct PostgreSQL backends for concurrent operations', async () => {
+    const result = await Promise.all(
+      [1, 2, 3].map(() => getPool().query('select pg_backend_pid() as pid,pg_sleep(0.05)')),
+    );
+    expect(new Set(result.map((r) => r.rows[0].pid)).size).toBeGreaterThan(1);
+  });
+  it('requires a justified admin exception after roster lock and still leaves new players unconfirmed', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      a = await registered4(e),
+      b = await registered4(e),
+      t = await openTournament4(r, e, { mode: 'team', minPlayers: 2, maxPlayers: 2 }),
+      team = await teams4.createTeam(cap.p, e.id, 'Locked Team');
+    await join4(cap, a, team.id);
+    await join4(cap, b, team.id);
+    const entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [
+      { userId: cap.p.user.id, position: 'starter' },
+      { userId: a.p.user.id, position: 'starter' },
+    ]);
+    await entries4.confirmPlayer(cap.p, entry.id, {}, true, true);
+    await entries4.confirmPlayer(a.p, entry.id, {}, true, true);
+    await entries4.submitEntry(cap.p, entry.id);
+    const closed = await cms.saveResource(
+      r.p,
+      t.id,
+      {
+        ...t.draft,
+        registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+        registrationClose: new Date(Date.now() - 3600000).toISOString(),
+        rosterDeadline: new Date(Date.now() - 1000).toISOString(),
+      },
+      t.revision,
+    );
+    await cms.transition(r.p, closed.id, 'publish', closed.revision);
+    const roster = [
+      { userId: cap.p.user.id, position: 'starter' },
+      { userId: b.p.user.id, position: 'starter' },
+    ];
+    await expect(
+      entries4.setRoster(cap.p, entry.id, roster, { acknowledgePlaceRelease: true }),
+    ).rejects.toThrow('ROSTER_LOCKED');
+    await entries4.setRoster(r.p, entry.id, roster, {
+      administrative: true,
+      reason: 'Fictional exceptional replacement',
+      acknowledgePlaceRelease: true,
+    });
+    const [newPlayer] = await getDb()
+      .select()
+      .from(s.entryPlayer)
+      .where(and(eq(s.entryPlayer.entryId, entry.id), eq(s.entryPlayer.userId, b.p.user.id)));
+    expect(newPlayer.confirmedAt).toBeNull();
+    await expect(entries4.submitEntry(cap.p, entry.id)).rejects.toThrow(
+      'PLAYER_CONFIRMATION_REQUIRED',
+    );
+    await entries4.confirmPlayer(b.p, entry.id, {}, true, true);
+    expect((await entries4.submitEntry(cap.p, entry.id)).state).toBe('accepted');
+  });
+  it('allows a non-playing captain to manage a roster without fabricating their GAME registration', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await account(),
+      a = await registered4(e),
+      t = await openTournament4(r, e, { mode: 'team', minPlayers: 1, maxPlayers: 1 }),
+      team = await teams4.createTeam(cap.p, e.id, 'Non Playing Captain');
+    await join4(cap, a, team.id);
+    const entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [{ userId: a.p.user.id, position: 'starter' }]);
+    await entries4.confirmPlayer(a.p, entry.id, {}, true, true);
+    expect((await entries4.submitEntry(cap.p, entry.id)).state).toBe('accepted');
+    expect(
+      await getDb()
+        .select()
+        .from(s.eventRegistration)
+        .where(eq(s.eventRegistration.userId, cap.p.user.id)),
+    ).toHaveLength(0);
+  });
+  it('requires reaccepting new tournament rules after lock without allowing a silent change to private answers', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t = await openTournament4(r, e),
+      fieldId = randomUUID();
+    await cms.saveForm(
+      r.p,
+      t.id,
+      {
+        fields: [
+          {
+            id: fieldId,
+            type: 'short-text',
+            scope: 'individual',
+            label: { fr: 'Pseudo en jeu', en: 'Game ID' },
+            description: { fr: '', en: '' },
+            required: true,
+            order: 0,
+            purpose: 'game-id',
+          },
+        ],
+      },
+      true,
+    );
+    const entry = await entries4.createEntry(a.p, t.id);
+    await entries4.confirmPlayer(a.p, entry.id, { [fieldId]: 'Original' }, true, true);
+    await entries4.submitEntry(a.p, entry.id);
+    const changed = await cms.saveResource(
+      r.p,
+      t.id,
+      {
+        ...t.draft,
+        rules: { fr: 'Nouveau règlement', en: 'Updated rules' },
+        registrationOpen: new Date(Date.now() - 86400000).toISOString(),
+        registrationClose: new Date(Date.now() - 3600000).toISOString(),
+        rosterDeadline: new Date(Date.now() - 1000).toISOString(),
+      },
+      t.revision,
+    );
+    await cms.transition(r.p, changed.id, 'publish', changed.revision);
+    expect((await entries4.entryDetail(a.p, entry.id)).ownRulesCurrent).toBe(false);
+    await expect(
+      entries4.confirmPlayer(a.p, entry.id, { [fieldId]: 'Changed' }, true, true),
+    ).rejects.toThrow('ROSTER_LOCKED');
+    await entries4.confirmPlayer(a.p, entry.id, { [fieldId]: 'Original' }, true, true);
+    expect((await entries4.entryDetail(a.p, entry.id)).ownRulesCurrent).toBe(true);
+    await expect(
+      entries4.confirmPlayer(a.p, entry.id, { [fieldId]: 'Changed' }, true, true),
+    ).rejects.toThrow('ROSTER_LOCKED');
+  });
+  it('pins responses to their published version and requires explicit personal updates for a new version', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t = await openTournament4(r, e),
+      oldId = randomUUID(),
+      newId = randomUUID();
+    const field = (id: string) => ({
+      id,
+      type: 'short-text',
+      scope: 'individual',
+      label: { fr: 'Riot ID', en: 'Riot ID' },
+      description: { fr: '', en: '' },
+      required: true,
+      order: 0,
+      purpose: 'game-id',
+    });
+    const v1 = await cms.saveForm(r.p, t.id, { fields: [field(oldId)] }, true),
+      entry = await entries4.createEntry(a.p, t.id);
+    await entries4.confirmPlayer(a.p, entry.id, { [oldId]: 'Original value' }, true, true);
+    await entries4.submitEntry(a.p, entry.id);
+    const v2 = await cms.saveForm(r.p, t.id, { fields: [field(newId)] }, true);
+    expect((await entries4.findEntry(getDb(), entry.id)).formVersionId).toBe(v1.id);
+    await entries4.requestFormUpdate(r.p, entry.id, v2.id, 'New identifier needs explicit review');
+    await expect(
+      entries4.confirmPlayer(a.p, entry.id, { [oldId]: 'Not reinterpreted' }, true, true),
+    ).rejects.toThrow();
+    await entries4.confirmPlayer(a.p, entry.id, { [newId]: 'New value' }, true, true);
+    await entries4.submitEntry(a.p, entry.id);
+    const responses = await getDb()
+      .select()
+      .from(s.formResponse)
+      .where(eq(s.formResponse.entryId, entry.id));
+    expect(responses).toHaveLength(2);
+    expect(
+      responses.some((x) => x.formVersionId === v1.id && x.answers[oldId] === 'Original value'),
+    ).toBe(true);
+  });
+  it('requires acknowledgement before dissolving a registered team and preserves cancelled entry history', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      cap = await registered4(e),
+      t = await openTournament4(r, e, { mode: 'team', minPlayers: 1, maxPlayers: 1 }),
+      team = await teams4.createTeam(cap.p, e.id, 'Dissolve Team'),
+      entry = await entries4.createEntry(cap.p, t.id, team.id);
+    await entries4.setRoster(cap.p, entry.id, [{ userId: cap.p.user.id, position: 'starter' }]);
+    await entries4.confirmPlayer(cap.p, entry.id, {}, true, true);
+    await entries4.submitEntry(cap.p, entry.id);
+    await expect(lifecycle4.dissolveTeam(cap.p, team.id, false)).rejects.toThrow(
+      'CANCEL_ENTRIES_ACKNOWLEDGEMENT_REQUIRED',
+    );
+    await lifecycle4.dissolveTeam(cap.p, team.id, true);
+    expect((await entries4.findEntry(getDb(), entry.id)).state).toBe('cancelled');
+    expect((await teams4.findTeam(getDb(), team.id)).state).toBe('dissolved');
+    expect(
+      (
+        await getDb()
+          .select()
+          .from(s.registrationHistory)
+          .where(eq(s.registrationHistory.entryId, entry.id))
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+  it('handles a deletion request from the last captain without purging accounts or leaving an active orphan team', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      team = await teams4.createTeam(a.p, e.id, 'Deletion Team');
+    expect((await a.c.account('request-deletion', { confirm: true })).status).toBe(200);
+    expect((await teams4.findTeam(getDb(), team.id)).state).toBe('dissolved');
+    const [u] = await getDb().select().from(s.user).where(eq(s.user.id, a.p.user.id));
+    expect(u.deletionRequestedAt).not.toBeNull();
+    expect(u.disabledAt).not.toBeNull();
+  });
+  it('prevents a substitute from confirming for two teams in the same tournament without limiting general memberships', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      b = await registered4(e),
+      sub = await registered4(e),
+      t = await openTournament4(r, e, {
+        mode: 'team',
+        minPlayers: 1,
+        maxPlayers: 1,
+        substitutes: 1,
+      }),
+      ta = await teams4.createTeam(a.p, e.id, 'Team One'),
+      tb = await teams4.createTeam(b.p, e.id, 'Team Two');
+    await join4(a, sub, ta.id);
+    await join4(b, sub, tb.id);
+    const ea = await entries4.createEntry(a.p, t.id, ta.id),
+      eb = await entries4.createEntry(b.p, t.id, tb.id);
+    await entries4.setRoster(a.p, ea.id, [
+      { userId: a.p.user.id, position: 'starter' },
+      { userId: sub.p.user.id, position: 'substitute' },
+    ]);
+    await entries4.setRoster(b.p, eb.id, [
+      { userId: b.p.user.id, position: 'starter' },
+      { userId: sub.p.user.id, position: 'substitute' },
+    ]);
+    await entries4.confirmPlayer(sub.p, ea.id, {}, true, true);
+    await expect(entries4.confirmPlayer(sub.p, eb.id, {}, true, true)).rejects.toThrow(
+      'ALREADY_ENTERED',
+    );
+  });
+  it('rechecks waitlist eligibility, skips invalid candidates and prevents user-driven FIFO jumps', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      t = await openTournament4(r, e, { maxEntries: 1, waitingList: true }),
+      a = await registered4(e),
+      b = await registered4(e),
+      c = await registered4(e),
+      first = await solo4(a, t),
+      second = await solo4(b, t),
+      third = await solo4(c, t);
+    await entries4.submitEntry(a.p, first.id);
+    await entries4.submitEntry(b.p, second.id);
+    await entries4.submitEntry(c.p, third.id);
+    // A waitlisted player's repeated submission cannot jump the queue.
+    expect((await entries4.submitEntry(c.p, third.id)).state).toBe('waitlisted');
+    const changed = await cms.saveResource(
+      r.p,
+      e.id,
+      { ...e.draft, requiredProfileFields: ['nickname'] },
+      e.revision,
+    );
+    await cms.transition(r.p, changed.id, 'publish', changed.revision);
+    await c.c.account('profile', {
+      firstName: 'Fictional',
+      lastName: 'Player',
+      nickname: 'Eligible player',
+      phoneCountry: 'BE',
+      language: 'fr',
+    });
+    await entries4.cancelEntry(a.p, first.id);
+    expect((await entries4.findEntry(getDb(), second.id)).state).toBe('waitlisted');
+    expect((await entries4.findEntry(getDb(), third.id)).state).toBe('accepted');
+  });
+  it('revokes a participant’s entries when an administrator cancels GAME registration, without forging consent', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      t = await openTournament4(r, e),
+      entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    const [reg] = await getDb()
+      .select()
+      .from(s.eventRegistration)
+      .where(eq(s.eventRegistration.userId, a.p.user.id));
+    await events4.decideEvent(r.p, reg.id, 'cancel', 'Fictional cancellation requested');
+    expect((await entries4.findEntry(getDb(), entry.id)).state).toBe('cancelled');
+    const [h] = await getDb()
+      .select()
+      .from(s.registrationHistory)
+      .where(
+        and(
+          eq(s.registrationHistory.entryId, entry.id),
+          eq(s.registrationHistory.action, 'entry.cancelled'),
+        ),
+      );
+    expect(h.actorId).toBe(r.p.user.id);
+  });
+  it('refuses participant administration without actual MFA and isolates exports across editions and tournament UUIDs', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      other = await openEdition4(r),
+      t = await openTournament4(r, e),
+      t2 = await openTournament4(r, other),
+      a = await registered4(e),
+      c = await account();
+    const entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    const [role] = await getDb()
+      .select()
+      .from(s.roleDefinition)
+      .where(eq(s.roleDefinition.tournamentId, t.id));
+    await assignRole(r.p, {
+      userId: c.p.user.id,
+      roleId: role.id,
+      editionId: e.id,
+      tournamentId: t.id,
+    });
+    expect((await participationHttp4(c.c, 'admin-entry', undefined, { id: entry.id })).status).toBe(
+      403,
+    );
+    await enableMfa(c.c);
+    expect(
+      (
+        await participationHttp4(c.c, 'admin-export', {
+          editionId: other.id,
+          tournamentId: t2.id,
+          columns: ['email'],
+        })
+      ).status,
+    ).toBe(403);
+  });
+  it('recovers an expired outbox lease with a new lease identifier and never stores recipient coordinates in tasks', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      oldLease = randomUUID();
+    const [task] = await getDb().select().from(s.notificationOutbox);
+    await getDb()
+      .update(s.notificationOutbox)
+      .set({
+        state: 'sending',
+        leaseId: oldLease,
+        lockedAt: new Date(Date.now() - 600000),
+        attempts: 1,
+      })
+      .where(eq(s.notificationOutbox.id, task.id));
+    let sends = 0;
+    await notifications4.processNotificationBatch({
+      deliver: async () => {
+        sends++;
+      },
+    });
+    expect(sends).toBe(1);
+    const [after] = await getDb()
+      .select()
+      .from(s.notificationOutbox)
+      .where(eq(s.notificationOutbox.id, task.id));
+    expect(after.state).toBe('sent');
+    expect(after.attempts).toBe(2);
+    expect(JSON.stringify(after)).not.toContain(a.email);
   });
 });

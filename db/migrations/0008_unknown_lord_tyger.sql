@@ -1,0 +1,1 @@
+ALTER TABLE "entry_player" ADD COLUMN "initial_confirmation_at" timestamp with time zone;

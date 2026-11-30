@@ -21,3 +21,5 @@ export async function closePool() {
   await pool?.end();
   pool = undefined;
 }
+
+export type DbTransaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];

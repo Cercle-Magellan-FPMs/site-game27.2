@@ -21,7 +21,8 @@
     "admin": "node --import tsx scripts/admin.ts",
     "backup": "node --import tsx scripts/backup.ts",
     "test:backup": "node --import tsx scripts/test-backup.ts",
-    "backup:media": "node --import tsx scripts/media-backup.ts"
+    "backup:media": "node --import tsx scripts/media-backup.ts",
+    "notifications": "node --import tsx scripts/notifications.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.1.14",

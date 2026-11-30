@@ -57,3 +57,11 @@ Flux chiffré sans archive intermédiaire en clair, noms générés autorisés, 
 Restaurer exclusivement dans un répertoire vide indépendant dont le nom commence par game_media_restore_ : définir MEDIA_RESTORE_DIR et AGE_IDENTITY_FILE puis `npm run backup:media -- restore /private/path/game-media.age`. Le script vérifie noms, tailles et empreintes et refuse le répertoire actif ou l’écrasement. La suite d’intégration exécute une sauvegarde/restauration de fichiers fictifs, en plus de la restauration PostgreSQL réelle isolée.
 
 Avant migration staging : sauvegarder les paramètres Dokploy en privé, créer un pg_dump chiffré et sauvegarder les médias s’ils existent. Conserver les clés auth/SMTP sans rotation. La destination distante, les horaires, la rétention et les alertes restent à définir ; aucune planification hors site n’est opérationnelle.
+
+## Phase 4 — cohérence DB/médias
+
+La sauvegarde DB inclut les onze tables de participation, réponses, preuves et outbox. `test:backup` découvre toutes les tables applicatives et compare leurs comptes après restauration isolée. Les sauvegardes réelles doivent capturer DB et volume média à un point cohérent : figer uniquement les écritures GAME dev pendant la capture, puis rétablir le réplica même en cas d’échec. Ne pas confondre pg_dump cohérent seul avec un snapshot cohérent du couple DB/fichiers.
+
+Conserver les archives age, paramètres privés et manifeste des empreintes dans un répertoire 700, fichiers 600, hors Git. Tester la restauration dans `game_restore_*` et `game_media_restore_*`, vérifier les checksums et ne supprimer que les ressources de test. Conserver les clés de chiffrement application et identité age existantes ; la restauration fonctionnelle Gmail/MFA en dépend. Outbox : les anciens envois restaurés peuvent nécessiter une revue avant réactivation pour éviter des notifications indésirables.
+
+La destination indépendante, planification, rétention, RPO/RTO et alertes restent à décider. Les sauvegardes manuelles et tests ne constituent pas une protection hors site automatique. Cette limitation participe au maintien des inscriptions réelles fermées.
