@@ -49,3 +49,34 @@ La phase 4 implémente désormais inscriptions et équipes avec activation réel
 ## État phase 4
 
 Équipes, invitations, inscriptions GAME et tournois, compositions, formulaires privés versionnés, quotas/FIFO transactionnels, notifications/outbox et administration des participants sont implémentés. Voir phase-4-report.md et les quatre guides métier. LFT facultatif est reporté, faux par défaut. Aucun paiement/check-in/billet. Les trois drapeaux événementiels restent fermés à la livraison ; la création de comptes de bêta reste ouverte. Les étapes suivantes sont recette métier, validation confidentialité/conservation/modalités et sauvegardes indépendantes avant ouverture, puis phase 5 après décisions financières.
+
+
+## Backlog complémentaire — à planifier après la phase 5
+
+Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont proposées et restent à valider. Ne pas retarder la phase 5 en cours ; conserver le CMS multi-éditions, FR/EN, le RBAC par périmètre et les verrous de mise en service.
+
+### Ergonomie et administration (priorité proposée : haute, avant production)
+
+- [ ] **UI/UX plus interactive** : barre de navigation supérieure fixe/sticky, retours explicites après enregistrement (succès, erreur, chargement), prévention des doubles soumissions, indication des modifications non enregistrées et confirmations pour les actions sensibles. Tester mobile, clavier, accessibilité et absence de masquage du contenu.
+- [ ] **Améliorer la gestion des utilisateurs** : recherche et filtres combinables, pagination, fiche utilisateur centralisant profil, statut, rôles par édition/tournoi, sessions et participations autorisées ; faciliter les actions administratives sans contourner MFA, permissions, audit ni minimisation. Examiner les parcours déjà implémentés avant de les modifier.
+- [ ] **Téléversement direct depuis l’édition d’un tournoi** : ajouter le chargement, la sélection et la prévisualisation des médias (logo, illustration, règlement PDF selon le champ) dans le formulaire d’édition du tournoi. Réutiliser la médiathèque, ses règles de publication, son stockage persistant et ses contrôles de périmètre ; pas de deuxième système de fichiers.
+- [ ] **Création administrative de comptes sans adresse email** : permettre à un administrateur explicitement autorisé de créer un compte local avec un identifiant unique et un mécanisme sécurisé d’activation/remise des accès. Étudier l’intégration avec Better Auth sans fausse adresse email, sans affaiblir la vérification des comptes publics et sans récupération par email pour ces comptes. Imposer un changement de mot de passe initial si un secret temporaire est utilisé ; prévoir la récupération administrative auditée et la MFA obligatoire pour tout rôle administratif. Définir les usages et l’éligibilité de ces comptes aux inscriptions avant activation.
+
+### Restauration (module complémentaire)
+
+- [ ] **Onglet Restauration FR/EN** : menu administrable par édition avec catégories, descriptions, prix, disponibilité, horaires et informations allergènes à valider ; consultation publique.
+- [ ] **Commandes** : panier, commande liée au participant ou à un identifiant de retrait, quantités, créneaux éventuels, suivi des états (en attente, confirmée, en préparation, prête, retirée, annulée). Prévoir le stock et les commandes concurrentes si une limite existe.
+- [ ] **Administration restauration** : rôle dédié limité à l’édition, gestion du menu, des disponibilités, des commandes et du retrait. Réutiliser le module financier de phase 5 si des paiements sont nécessaires, sans modifier les droits d’entrée ou de tournoi. Modalités de commande, paiement, annulation et retrait à valider.
+
+### Plan interactif 3D de l’infrastructure (module complémentaire)
+
+- [ ] **Onglet Plan du GAME** : vue 3D interactive des amphithéâtres et des zones de l’événement ; rotation, déplacement, zoom et sélection d’une zone. Un clic sur une zone de tournoi centre et rapproche la caméra, avec fiche d’informations et lien vers le tournoi.
+- [ ] **Configuration par édition** : modèle 3D optimisé, zones associées aux UUID de tournois et autres espaces (accueil, restauration, sanitaires, etc.), libellés FR/EN, visibilité et informations administrables. Prévoir un plan 2D accessible de secours pour mobile, appareils modestes et navigation clavier.
+- [ ] Obtenir les plans, dimensions, références et autorisations de publication nécessaires avant de modéliser l’infrastructure ; ne pas inventer la géométrie ou les chemins d’accès.
+
+### Décisions et dépendances
+
+- Déterminer les cas d’usage des comptes sans email (joueurs, personnel, comptes temporaires), leurs droits et leur cycle de vie.
+- Valider les modalités de restauration, les moyens de paiement, le stock et les responsabilités.
+- Récupérer les plans de l’infrastructure et définir les zones à représenter.
+- Recette FR/EN, mobile/desktop, sécurité, accessibilité, sauvegarde et non-régression avant déploiement sur GAME dev ; aucune mise en production implicite.
