@@ -1,5 +1,6 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
+import type { PublicEdition } from '../../../server/cms/repository';
 import { fieldsFor } from '../../../lib/cms-fields';
 import { resource } from '../../../server/cms/service';
 import { isLanguage, t } from '../../../lib/i18n';
@@ -11,19 +12,46 @@ let row;
 try {
   row = await resource(Astro.locals.principal!, z.uuid().parse(Astro.params.id));
 } catch {
-  return new Response('Forbidden', { status: 403 });
+  return new Response(t(lang, 'Accès refusé', 'Access denied'), { status: 403 });
 }
+const draft = row.draft as Record<string, any>;
+const fields = fieldsFor(row.kind);
+const edition =
+  row.kind === 'edition'
+    ? ({
+        ...draft,
+        id: row.id,
+        legacyId: row.key,
+        status: 'draft',
+        featured: false,
+      } as PublicEdition)
+    : undefined;
 function display(value: unknown): string {
-  if (value === null) return t(lang, 'À annoncer', 'To be announced');
+  if (value === null || value === undefined || value === '')
+    return t(lang, 'À annoncer', 'To be announced');
+  if (typeof value === 'boolean') return value ? t(lang, 'Oui', 'Yes') : t(lang, 'Non', 'No');
   if (value && typeof value === 'object' && 'fr' in value) {
     const p = value as { fr: string; en?: string };
-    return p[lang] || `${p.fr} (${t(lang, 'traduction manquante', 'translation missing')})`;
+    return lang === 'en' && !p.en && p.fr
+      ? `${p.fr} (translation missing)`
+      : p[lang] || t(lang, 'À annoncer', 'To be announced');
   }
-  return typeof value === 'object' ? '' : String(value);
+  const options: Record<string, string> = {
+    individual: t(lang, 'Individuel', 'Individual'),
+    team: t(lang, 'Équipe', 'Team'),
+    duo: 'Duo',
+    automatic: t(lang, 'Automatique', 'Automatic'),
+    manual: t(lang, 'Manuelle', 'Manual'),
+  };
+  return typeof value === 'object' ? '' : options[String(value)] || String(value);
 }
 ---
 
-<Layout lang={lang} title={t(lang, 'Prévisualisation du brouillon', 'Draft preview')}>
+<Layout
+  edition={edition}
+  lang={lang}
+  title={t(lang, 'Prévisualisation du brouillon', 'Draft preview')}
+>
   <header class="page-header">
     <p class="notice">
       {t(
@@ -32,34 +60,74 @@ function display(value: unknown): string {
         'Private draft — no registration is recorded.',
       )}
     </p>
-    <h1>{display(row.draft.name || row.draft.title)}</h1>
+    <h1>{display(draft.name || draft.title)}</h1>
   </header>
   <section class="page-content">
-    {typeof row.draft.poster === 'string' && row.draft.poster && (
-      <img
-        src={row.draft.poster}
-        alt={display(row.draft.name)}
-        width="432"
-        height="540"
-        style="max-width:100%;height:auto"
-      />
-    )}
     <dl class="detail-list">
-      {Object.entries(row.draft)
-        .filter(([, v]) => typeof v !== 'object' || v === null || 'fr' in v)
-        .map(([key, value]) => (
+      {fields
+        .filter((f) => !['blocks', 'links', 'documents', 'mediaIds', 'ranking'].includes(f.type))
+        .map((field) => (
           <div>
-            <dt>{fieldsFor(row.kind).find((f) => f.key === key)?.[lang] || key}</dt>
-            <dd style="white-space:pre-wrap">{display(value)}</dd>
+            <dt>{field[lang]}</dt>
+            <dd style="white-space:pre-wrap">
+              {field.type === 'asset' && draft[field.key] ? (
+                <img
+                  src={draft[field.key]}
+                  alt={display(draft.name || draft.title)}
+                  width="432"
+                  height="300"
+                  style="max-width:100%;height:auto;object-fit:contain"
+                />
+              ) : field.type === 'date' && draft[field.key] ? (
+                new Intl.DateTimeFormat(lang, {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                  timeZone: draft.timezone || 'Europe/Brussels',
+                }).format(new Date(draft[field.key]))
+              ) : (
+                display(draft[field.key])
+              )}
+            </dd>
           </div>
         ))}
     </dl>
-    {Array.isArray(row.draft.blocks) &&
-      (row.draft.blocks as any[]).map((b) => (
-        <article class="info-card">
-          <h2>{display(b.title)}</h2>
-          <p style="white-space:pre-wrap">{display(b.text)}</p>
-        </article>
-      ))}
+    {draft.blocks?.map((b: any) => (
+      <article class="info-card">
+        <h2>{display(b.title)}</h2>
+        <p style="white-space:pre-wrap">{display(b.text)}</p>
+      </article>
+    ))}
+    {draft.documents?.map((d: any) => (
+      <p>
+        <a class="text-link" href={d.url}>
+          {display(d.label)}
+        </a>
+      </p>
+    ))}
+    {[...(draft.socials || []), ...(draft.externalLinks || [])].map((link: any) => (
+      <p>
+        <a class="text-link" href={link.url} rel="noopener noreferrer">
+          {display(link.label)}
+        </a>
+      </p>
+    ))}
+    {draft.mediaIds?.map((id: string) => (
+      <img
+        src={`/media/${id}`}
+        alt={display(draft.title)}
+        width="480"
+        height="320"
+        style="max-width:100%;height:auto"
+      />
+    ))}
+    {draft.ranking?.length > 0 && (
+      <ol>
+        {draft.ranking.map((r: any) => (
+          <li>
+            {r.place} — {r.name}
+          </li>
+        ))}
+      </ol>
+    )}
   </section>
 </Layout>

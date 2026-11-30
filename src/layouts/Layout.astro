@@ -125,7 +125,7 @@ const nav = [
           )}
           <br />
           <span class="muted">
-            {featured
+            {featured?.start && featured.end
               ? new Intl.DateTimeFormat(lang, {
                   dateStyle: 'medium',
                   timeZone: featured.timezone,

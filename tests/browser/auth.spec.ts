@@ -214,6 +214,18 @@ for (const language of ['fr', 'en'])
     await expect(page).toHaveURL(/editionId=/);
     await expect(page.locator('.cms-editor [name=name]')).toHaveValue('UI edition');
     const editionId = new URL(page.url()).searchParams.get('editionId')!;
+    const preview = await page.request.get(base + `/${language}/preview/${editionId}/`);
+    expect(preview.status()).toBe(200);
+    const previewHtml = await preview.text();
+    expect(previewHtml).toContain(fr ? 'Brouillon privé' : 'Private draft');
+    expect(previewHtml).toContain(fr ? 'Début' : 'Start');
+    expect(previewHtml).not.toContain('<dt>registrationOpen</dt>');
+    expect(
+      (
+        await request.get(base + `/${language}/preview/${editionId}/`, { maxRedirects: 0 })
+      ).status(),
+    ).toBe(302);
+
     await page.getByRole('button', { name: fr ? 'Publier' : 'Publish', exact: true }).click();
     await expect
       .poll(async () => (await request.get(base + `/${language}/editions/${slug}/`)).status())
