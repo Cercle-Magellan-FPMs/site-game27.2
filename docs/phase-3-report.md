@@ -25,7 +25,11 @@ Typage sans diagnostic, 12 tests unitaires, 27 tests d’intégration PostgreSQL
 
 Sauvegarde/restauration chiffrée PostgreSQL et médias testée en environnement isolé. La sauvegarde privée de GAME dev précédant la migration a également été restaurée localement sans application ni envoi SMTP ; empreintes des huit tables sensibles identiques, puis suppression de cette seule copie de recette.
 
-La CI inclut le build Docker et son smoke test. L’exploitation doit compléter la recette distante décrite dans deployment.md : health/ready, HTTPS, routes, logs, ressources, persistance après remplacement du conteneur et comparaison des services. Le commit effectivement déployé et les mesures sont fournis dans le rapport de livraison du chat, sans secret dans Git.
+La CI est verte, build Docker et smoke test compris. Recette applicative distante effectuée sur `af3c1df` : 32 pages FR/EN desktop/mobile sans erreur HTTP ni violation axe détectée, six fiches de tournoi à 200, health/ready à 200 en HTTPS, sitemap/noindex et refus des API CMS anonymes. Le clic de vérification email est toujours automatique ; le contrôle distant utilise uniquement un jeton invalide, sans envoi réel. Aucun scénario n’utilise les mots de passe ou la MFA des personnes réelles.
+
+Le volume Dokploy `site-game-dev-media`, monté sur `/app/data/media`, est accessible par Node UID 1000. Une image fictive privée a conservé son SHA-256 après un second déploiement et changement effectif de conteneur ; sa sauvegarde chiffrée et sa restauration isolée ont également été vérifiées. L’image de recette est ensuite retirée. Les comptes/MFA/sessions/attributions/Gmail préexistants conservent leurs empreintes ; les nouvelles créations normales de bêta ne sont pas supprimées.
+
+Mesure au repos après recette : application 136 Mio RAM, PostgreSQL 51 Mio, CPU 0 % au moment du relevé ; VM environ 6,2 Gio disponibles et 17 Go de disque libres. Un réplica sain. Les spécifications/images des neuf autres services sont identiques à l’état initial et tous leurs réplicas sont disponibles ; la production répond à 200. Aucun changement NPM, DNS, réseau ou configuration globale Dokploy. Les relevés sont des instantanés, pas un test de charge.
 
 ## Limites et suite
 
