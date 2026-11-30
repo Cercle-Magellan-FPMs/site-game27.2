@@ -74,6 +74,13 @@ Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont 
 - [ ] **Configuration par édition** : modèle 3D optimisé, zones associées aux UUID de tournois et autres espaces (accueil, restauration, sanitaires, etc.), libellés FR/EN, visibilité et informations administrables. Prévoir un plan 2D accessible de secours pour mobile, appareils modestes et navigation clavier.
 - [ ] Obtenir les plans, dimensions, références et autorisations de publication nécessaires avant de modéliser l’infrastructure ; ne pas inventer la géométrie ou les chemins d’accès.
 
+### Badges imprimables des joueurs (priorité proposée : haute, avant l’événement)
+
+- [ ] **Génération des badges depuis l’administration** : créer des badges nominatifs à partir des inscriptions GAME et des participations aux tournois, individuellement ou par lot (édition, tournoi, équipe, statut d’inscription). Prévisualiser avant export PDF prêt à imprimer.
+- [ ] **Modèle de badge configurable par édition** : identité visuelle du GAME, pseudo du joueur, nom/prénom si nécessaire, équipe, tournoi(s), catégorie et éventuellement QR code réutilisant la billetterie existante. Ne pas exposer de coordonnées privées ni créer de deuxième système de validation des billets.
+- [ ] **Impression** : dimensions de badge configurables, planches A4, marges et repères de découpe optionnels, export PDF à l’échelle réelle ; permettre la réimpression et la sélection des champs. Vérifier la lisibilité et, si utilisé, le scan du QR code sur papier.
+- [ ] Réserver la génération et les exports aux personnes autorisées dans leur périmètre, avec audit et respect de la minimisation des données. Distinguer le badge physique du droit d’accès effectif, toujours vérifié par le serveur. Valider le format des porte-badges, les informations imprimées et les conditions d’éligibilité avant mise en service.
+
 ### Décisions et dépendances
 
 - Déterminer les cas d’usage des comptes sans email (joueurs, personnel, comptes temporaires), leurs droits et leur cycle de vie.
