@@ -66,6 +66,19 @@ export async function orderDetail(actor: Principal, id: string) {
     } catch {
       /* Explicitly unavailable, not a non-compliant QR fallback. */
     }
+  const acceptedPlayers = await tx
+    .select({ entryId: s.entryPlayer.entryId })
+    .from(s.entryPlayer)
+    .innerJoin(s.tournamentEntry, eq(s.tournamentEntry.id, s.entryPlayer.entryId))
+    .where(
+      and(
+        eq(s.entryPlayer.userId, b.order.userId),
+        eq(s.entryPlayer.editionId, b.order.editionId),
+        isNull(s.entryPlayer.withdrawnAt),
+        eq(s.tournamentEntry.state, 'accepted'),
+      ),
+    );
+  const acceptedIds = new Set(acceptedPlayers.map((p) => p.entryId));
   return {
     ...b,
     items,
@@ -84,15 +97,9 @@ export async function orderDetail(actor: Principal, id: string) {
         }
       : null,
     refundConditions: c.refundConditions,
-    admissionIncluded:
-      items.some((i) => i.snapshot.includesAdmission) &&
-      !items.some(
-        (i) =>
-          i.sourceKey === 'general' &&
-          !adjustments.some(
-            (a) => a.itemId === i.id && a.kind === 'tariff' && a.amountCents === -i.amountCents,
-          ),
-      ),
+    admissionIncluded: items.some(
+      (i) => i.snapshot.includesAdmission && acceptedIds.has(String(i.snapshot.entryId)),
+    ),
   };
 }
 export async function myFinances(actor: Principal) {

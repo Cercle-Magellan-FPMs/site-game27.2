@@ -2372,8 +2372,10 @@ describe('Phase 5 immutable finances, individual tickets and scoped admission', 
     expect((await finance5.balance(getDb(), o.id)).balanceCents).toBe(2500);
     await entries4.cancelEntry(a.p, one.entry.id);
     expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(1500);
+    expect((await read5.orderDetail(a.p, o.id)).admissionIncluded).toBe(true);
     await entries4.cancelEntry(a.p, two.entry.id);
     expect((await finance5.balance(getDb(), o.id)).dueCents).toBe(500);
+    expect((await read5.orderDetail(a.p, o.id)).admissionIncluded).toBe(false);
     expect(
       (
         await getDb()
