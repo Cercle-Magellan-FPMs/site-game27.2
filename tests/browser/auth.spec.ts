@@ -44,10 +44,39 @@ for (const language of ['fr', 'en'])
     await page.locator('[name=nickname]').fill('Pixel Test');
     await page.locator('[name=phone]').fill('+1 202 555 0100');
     await page.locator('[name=phoneCountry]').selectOption('US');
-    await page.locator('form button').click();
+    const profileForm = page.locator('form[data-endpoint="/api/account/profile"]');
+    await expect(profileForm).toHaveAttribute('data-dirty', 'true');
+    // Delay and reject one request: never show success or discard user input on failure.
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      '**/api/account/profile',
+      async (route) => {
+        await pending;
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'INVALID_INPUT' }),
+        });
+      },
+      { times: 1 },
+    );
+    await profileForm.locator('button').click();
+    await expect(profileForm.locator('button')).toBeDisabled();
+    await expect(profileForm.locator('[name=nickname]')).toBeDisabled();
+    await expect(profileForm.locator('[data-feedback]')).toHaveAttribute('data-state', 'pending');
+    release();
+    await expect(profileForm.locator('[data-feedback]')).toHaveAttribute('data-state', 'error');
+    await expect(page.locator('[name=nickname]')).toHaveValue('Pixel Test');
+    await expect(profileForm).toHaveAttribute('data-dirty', 'true');
+    await profileForm.locator('button').click();
     await expect(page.locator('[data-feedback]')).toHaveText(
       language === 'fr' ? 'Demande effectuée.' : 'Request completed.',
     );
+    await expect(profileForm.locator('[data-feedback]')).toHaveAttribute('data-state', 'success');
+    await expect(profileForm).toHaveAttribute('data-dirty', 'false');
     await page.reload();
     await expect(page.locator('[name=phone]')).toHaveValue('+12025550100');
     await page.goto(`/${language}/account/security/`);
@@ -231,6 +260,30 @@ for (const language of ['fr', 'en'])
       .poll(async () => (await request.get(base + `/${language}/editions/${slug}/`)).status())
       .toBe(200);
     await page.locator('.cms-editor [name=name]').fill('UI unpublished edit');
+    await expect(page.locator('.cms-editor')).toHaveAttribute('data-dirty', 'true');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page
+      .locator('[data-cms-toolbar]')
+      .getByRole('button', { name: fr ? 'Créer' : 'Create', exact: true })
+      .click();
+    await expect(page.locator('.cms-editor [name=name]')).toHaveValue('UI unpublished edit');
+    await page.route(
+      '**/api/cms/save?*',
+      (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'CONFLICT' }),
+        }),
+      { times: 1 },
+    );
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(page.locator('[data-cms-editor-feedback]')).toHaveAttribute('data-state', 'error');
+    await expect(page.locator('.cms-editor [name=name]')).toHaveValue('UI unpublished edit');
+    await expect(page.locator('.cms-editor')).toHaveAttribute('data-dirty', 'true');
     await page
       .locator('.cms-editor')
       .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })

@@ -1,3 +1,4 @@
+import { guardForm, markSaved, allowDiscard, setFeedback, lockFields } from './form-feedback';
 import { fieldsFor, localDate, zonedDate, type Field } from '../lib/cms-fields';
 import { messages, genericError, text } from './account';
 const root = document.querySelector<HTMLElement>('[data-cms]');
@@ -45,12 +46,17 @@ const errors: Record<string, string> = {
   ),
   SLUG_TAKEN: label('Ce slug est déjà utilisé.', 'This slug is already in use.'),
 };
+function report(state: 'pending' | 'success' | 'error', message: string) {
+  setFeedback(feedback, state, message);
+  setFeedback(root?.querySelector<HTMLElement>('[data-cms-editor-feedback]'), state, message);
+}
 function notify(error: unknown) {
-  if (feedback)
-    feedback.textContent =
-      error instanceof Error
-        ? messages[error.message] || errors[error.message] || error.message
-        : genericError();
+  report(
+    'error',
+    error instanceof Error
+      ? messages[error.message] || errors[error.message] || error.message
+      : genericError(),
+  );
 }
 async function api(action: string, data?: unknown, query: Record<string, string> = {}) {
   const response = await fetch('/api/cms/' + action + '?' + new URLSearchParams(query), {
@@ -416,6 +422,7 @@ function blank(k: string) {
 }
 async function edit(row?: any, newKind = kind) {
   const target = root!.querySelector('[data-cms-editor]')!;
+  if (!allowDiscard(target)) return;
   target.replaceChildren();
   await loadMedia();
   const data = structuredClone({ ...blank(newKind), ...row?.draft });
@@ -484,10 +491,23 @@ async function edit(row?: any, newKind = kind) {
   }
   const save = el('button', label('Enregistrer le brouillon', 'Save draft'));
   save.className = 'button';
-  form.append(save);
+  const actions = el('div');
+  actions.className = 'form-actions';
+  const saveStatus = el('p');
+  saveStatus.dataset.saveStatus = '';
+  saveStatus.setAttribute('role', 'status');
+  const localFeedback = el('p');
+  localFeedback.dataset.cmsEditorFeedback = '';
+  localFeedback.setAttribute('role', 'status');
+  actions.append(save, saveStatus, localFeedback);
+  form.append(actions);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (save.disabled) return;
     save.disabled = true;
+    save.setAttribute('aria-busy', 'true');
+    report('pending', label('Enregistrement en cours…', 'Saving…'));
+    const unlock = lockFields(form);
     try {
       const value = { ...data, ...Object.fromEntries([...readers].map(([k, get]) => [k, get()])) };
       if (newKind === 'tournament' && value.proposedFeeCents !== data.proposedFeeCents)
@@ -506,19 +526,23 @@ async function edit(row?: any, newKind = kind) {
               data: value,
             },
       );
+      markSaved(form);
       if (newKind === 'edition' && !row) location.assign(`?editionId=${result.id}&id=${result.id}`);
       else {
         await edit(result);
         await list();
-        if (feedback) feedback.textContent = label('Brouillon enregistré.', 'Draft saved.');
+        report('success', label('Brouillon enregistré.', 'Draft saved.'));
       }
     } catch (e) {
       notify(e);
     } finally {
+      unlock();
       save.disabled = false;
+      save.removeAttribute('aria-busy');
     }
   });
   target.append(form);
+  guardForm(form);
   if (row) {
     const controls = el('div');
     controls.className = 'button-row';
@@ -544,7 +568,9 @@ async function edit(row?: any, newKind = kind) {
               !confirm(label('Supprimer ce contenu ?', 'Delete this content?'))
             )
               return;
+            if (!allowDiscard(target)) return;
             const r = await api('transition', { id: row.id, revision: row.revision, action });
+            markSaved(form);
             if (action === 'delete') {
               target.replaceChildren();
               await list();

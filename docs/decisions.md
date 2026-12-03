@@ -2,26 +2,26 @@
 
 ## Décisions du porteur du projet (validées)
 
-| ID | Décision |
-|---|---|
-| D-01 | Toutes les fonctionnalités du backlog validé doivent être réalisées ; conserver et consolider phases 1–5. |
-| D-02 | Compétitions internes et intégrations externes, configurables par tournoi. |
-| D-03 | Discord complet : OAuth2 facultatif, profils, bot, rôles, salons, slash commands, notifications. Site source de vérité ; pas de droits GAME issus des rôles Discord. |
-| D-04 | Carte 3D interactive uniquement ; aucun placement ou réservation de places individuelles. |
-| D-05 | Identité rétro gaming et charte Magellan conservées ; liberté d'améliorer les interfaces. |
-| D-06 | Autonomie technique ; accord uniquement pour secrets, décisions métier importantes et opérations risquées (voir AGENTS.md). |
-| D-07 | Déploiement après chaque lot stable et testé exclusivement sur GAME dev ; push direct main, sans PR. |
-| D-08 | Objectif GAME dev techniquement prêt pour production ; aucune modification ou activation de production. |
-| D-09 | Préparer système de sauvegarde indépendante sans configurer de destination. |
-| D-10 | Restauration = réservation anticipée avec créneau de retrait, sans paiement intégré ni écriture financière. |
-| D-11 | Feedback intégré plutôt que toasts ; navigation sticky et interactions visibles. |
-| D-12 | Pseudos, usernames et photos de profil pour les interactions, UUID internes ; possibilité d'utiliser profil Discord. |
-| D-13 | Création administrative de comptes réellement sans email, sans affaiblissement de l'authentification. |
-| D-14 | Upload direct des médias en édition de tournoi ; badges imprimables. |
-| D-15 | L'achat d'une place de tournoi payant inclut l'entrée GAME ; inscription générale administrative distincte. |
-| D-16 | Création publique des comptes maintenue ouverte, opérations événementielles réelles fermées jusqu'à autorisation. |
+| ID   | Décision                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-01 | Toutes les fonctionnalités du backlog validé doivent être réalisées ; conserver et consolider phases 1–5.                                                               |
+| D-02 | Compétitions internes et intégrations externes, configurables par tournoi.                                                                                              |
+| D-03 | Discord complet : OAuth2 facultatif, profils, bot, rôles, salons, slash commands, notifications. Site source de vérité ; pas de droits GAME issus des rôles Discord.    |
+| D-04 | Carte 3D interactive uniquement ; aucun placement ou réservation de places individuelles.                                                                               |
+| D-05 | Identité rétro gaming et charte Magellan conservées ; liberté d'améliorer les interfaces.                                                                               |
+| D-06 | Autonomie technique ; accord uniquement pour secrets, décisions métier importantes et opérations risquées (voir AGENTS.md).                                             |
+| D-07 | Déploiement après chaque lot stable et testé exclusivement sur GAME dev ; push direct main, sans PR.                                                                    |
+| D-08 | Objectif GAME dev techniquement prêt pour production ; aucune modification ou activation de production.                                                                 |
+| D-09 | Préparer système de sauvegarde indépendante sans configurer de destination.                                                                                             |
+| D-10 | Restauration = réservation anticipée avec créneau de retrait, sans paiement intégré ni écriture financière.                                                             |
+| D-11 | Feedback intégré plutôt que toasts ; navigation sticky et interactions visibles.                                                                                        |
+| D-12 | Pseudos, usernames et photos de profil pour les interactions, UUID internes ; possibilité d'utiliser profil Discord.                                                    |
+| D-13 | Création administrative de comptes réellement sans email, sans affaiblissement de l'authentification.                                                                   |
+| D-14 | Upload direct des médias en édition de tournoi ; badges imprimables.                                                                                                    |
+| D-15 | L'achat d'une place de tournoi payant inclut l'entrée GAME ; inscription générale administrative distincte.                                                             |
+| D-16 | Création publique des comptes maintenue ouverte, opérations événementielles réelles fermées jusqu'à autorisation.                                                       |
 | D-17 | Conserver Astro SSR, Better Auth, PostgreSQL/Drizzle, multi-éditions, FR/EN et infrastructure actuelle. Pas de modification NPM/DNS/pfSense/Kubernetes/autres services. |
-| D-18 | Ne pas activer de prestataire bancaire réel ou paiement en ligne dans cet objectif ; préserver le registre financier manuel. |
+| D-18 | Ne pas activer de prestataire bancaire réel ou paiement en ligne dans cet objectif ; préserver le registre financier manuel.                                            |
 
 ## Cadrage technique proposé (adopté pour l'objectif, choix précis à confirmer par l'agent)
 
@@ -41,3 +41,9 @@ L'agent peut préciser ou remplacer un choix technique ordinaire avec justificat
 ## Décisions métier et validations encore nécessaires
 
 Voir docs/open-questions.md et EXT-01 à EXT-09 de backlog.md : modalités des comptes locaux, tarifs/règlements/IBAN/annulations/mineurs, prix/menu/allergènes/créneaux, dimensions badges, plans autorisés, Discord et fournisseur de compétition, confidentialité/conservation/fiscalité, recette physique, réception Gmail, sauvegarde indépendante. Ne pas inventer ces décisions. Prévoir configuration et valeurs sûres par défaut sous verrous.
+
+## T-11 — 3 décembre 2026 — fondations UX
+
+L’en-tête existant reste le point de navigation unique : position sticky, mesure locale de sa hauteur pour le focus et les ancres, fermeture mobile par Échap et clic extérieur. Le fil d’Ariane utilise les routes localisées et les titres lisibles, sans exposer de référence UUID comme identité humaine.
+
+Le module client partagé form-feedback conserve uniquement un instantané de comparaison en mémoire. Aucun cache de saisie personnelle en localStorage/sessionStorage. Les profils et brouillons CMS signalent les modifications non sauvegardées ; une erreur conserve les valeurs et permet un réessai explicite. La version serveur/révision reste l’autorité pour les conflits ; aucune fusion ou réécriture automatique. Les symboles, textes et annonces accessibles complètent les couleurs ; animation désactivée en préférence de mouvement réduit.

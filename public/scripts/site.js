@@ -1,5 +1,27 @@
 import { eventState } from './event-state.js';
+const header = document.querySelector('.header');
+if (header && 'ResizeObserver' in window) {
+  new ResizeObserver(() =>
+    document.documentElement.style.setProperty(
+      '--header-height',
+      `${header.getBoundingClientRect().height}px`,
+    ),
+  ).observe(header);
+}
 const toggle = document.querySelector('.menu-toggle');
+const closeMenu = () => toggle?.setAttribute('aria-expanded', 'false');
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') {
+    closeMenu();
+    toggle.focus();
+  }
+});
+document.addEventListener('click', (event) => {
+  if (!header?.contains(event.target)) closeMenu();
+});
+document
+  .querySelectorAll('#main-nav a')
+  .forEach((link) => link.addEventListener('click', closeMenu));
 toggle?.addEventListener('click', () => {
   toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 });

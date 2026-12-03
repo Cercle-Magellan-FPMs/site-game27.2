@@ -64,7 +64,6 @@ La phase 4 implémente désormais inscriptions et équipes avec activation réel
 
 Équipes, invitations, inscriptions GAME et tournois, compositions, formulaires privés versionnés, quotas/FIFO transactionnels, notifications/outbox et administration des participants sont implémentés. Voir phase-4-report.md et les quatre guides métier. LFT facultatif est reporté, faux par défaut. Aucun paiement/check-in/billet. Les trois drapeaux événementiels restent fermés à la livraison ; la création de comptes de bêta reste ouverte. Les étapes suivantes sont recette métier, validation confidentialité/conservation/modalités et sauvegardes indépendantes avant ouverture, puis phase 5 après décisions financières.
 
-
 ## Backlog complémentaire — à planifier après la phase 5
 
 Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont proposées et restent à valider. La phase 5 étant livrée, réaliser les modules obligatoires selon le nouvel objectif ; conserver le CMS multi-éditions, FR/EN, le RBAC par périmètre et les verrous de mise en service.
@@ -105,3 +104,7 @@ Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont 
 ## État phase 5
 
 Registre financier manuel, entrée incluse dans les tournois payants, tarifs figés, affectations/remboursements/compensations, QR EPC, rôles trésorerie/accueil, billets uniques et check-in explicite sont implémentés, sous verrous fermés. Aucun prestataire ou virement automatique. Voir phase-5-report.md et guides métier. Étape suivante : recette comité/trésorerie/accueil, validation légale/financière/conservation, sauvegarde indépendante, supervision et phase 6 de mise en service ; aucune ouverture ou promotion en production automatique.
+
+## Objectif autonome — lot UX initial (3 décembre 2026)
+
+Le socle phases 1–5 est réinventorié avant extension. Le lot initial consolide navigation sticky, fil d’Ariane, feedback accessible et protection des formulaires profil/CMS sans migration ni activation opérationnelle. Voir backlog.md et progress.md pour l’état vérifié, les preuves et les limites ; les autres contrôleurs restent à harmoniser. Le prochain lot porte sur username, pseudo, découvrabilité et avatars, fondations des modules communautaires.

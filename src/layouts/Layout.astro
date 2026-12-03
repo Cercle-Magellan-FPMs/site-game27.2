@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
 import type { PublicEdition } from '../server/cms/repository';
 import { missingTranslations } from '../server/cms/model';
 import { contentRepository } from '../lib/content-repository';
@@ -80,7 +81,17 @@ const nav = [
         {nav.map(([slug, label]) => (
           <a
             href={`/${lang}/${slug}`}
-            aria-current={Astro.url.pathname === `/${lang}/${slug}` ? 'page' : undefined}
+            aria-current={
+              (
+                slug
+                  ? Astro.url.pathname.startsWith(`/${lang}/${slug}`) ||
+                    (slug === 'tournois/' &&
+                      /^\/(fr|en)\/editions\/[^/]+\/tournois\//.test(Astro.url.pathname))
+                  : Astro.url.pathname === `/${lang}/`
+              )
+                ? 'page'
+                : undefined
+            }
           >
             {label}
           </a>
@@ -101,7 +112,8 @@ const nav = [
       </div>
     </header>
     {demo && <div class="demo-banner">{copy.demo}</div>}
-    <main id="main">
+    <main id="main" tabindex="-1">
+      <Breadcrumbs lang={lang} title={title} edition={Astro.props.edition?.name} />
       {lang === 'en' &&
         (Astro.props.missingTranslation ||
           (featured && missingTranslations(featured).length > 0)) && (

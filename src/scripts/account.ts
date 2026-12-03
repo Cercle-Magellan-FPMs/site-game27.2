@@ -1,3 +1,4 @@
+import { guardForm, markSaved, setFeedback, lockFields } from './form-feedback';
 import QRCode from 'qrcode';
 const lang = document.documentElement.lang === 'en' ? 'en' : 'fr';
 export const text = (fr: string, en: string) => (lang === 'fr' ? fr : en);
@@ -82,15 +83,20 @@ function readPrivateLink() {
   }
 }
 
-for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
+for (const form of document.querySelectorAll<HTMLFormElement>('.account-form')) {
+  if (form.dataset.endpoint === '/api/account/profile') guardForm(form);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const feedback = form.querySelector<HTMLElement>('[data-feedback]')!;
     const button = form.querySelector<HTMLButtonElement>('button[type=submit],button')!;
+    if (button.disabled) return;
     button.disabled = true;
-    feedback.textContent = '';
+    button.setAttribute('aria-busy', 'true');
+    setFeedback(feedback, 'pending', text('Enregistrement en cours…', 'Processing request…'));
+    let unlock = () => {};
     try {
       const data = Object.fromEntries(new FormData(form));
+      unlock = lockFields(form);
       const kind = form.dataset.kind;
       if (kind === 'confirm-email')
         feedback.textContent = text('Vérification en cours…', 'Verifying your email…');
@@ -119,6 +125,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
       });
       const result = await response.json();
       if (!response.ok) throw new Error(messages[result.code] || genericError());
+      markSaved(form);
       if (result.twoFactorRedirect) {
         location.assign(`/${lang}/account/challenge/`);
         return;
@@ -147,22 +154,29 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form'))
         codes.textContent = (result.backupCodes || []).join('\n');
         target.append(codes);
       }
-      feedback.textContent = ['forgot', 'verify'].includes(kind || '')
-        ? text(
-            'Si ce compte existe et est éligible, un email a été préparé.',
-            'If the account exists and is eligible, an email has been prepared.',
-          )
-        : text('Demande effectuée.', 'Request completed.');
+      setFeedback(
+        feedback,
+        'success',
+        ['forgot', 'verify'].includes(kind || '')
+          ? text(
+              'Si ce compte existe et est éligible, un email a été préparé.',
+              'If the account exists and is eligible, an email has been prepared.',
+            )
+          : text('Demande effectuée.', 'Request completed.'),
+      );
       form
         .querySelectorAll<HTMLInputElement>('input[type=password]')
         .forEach((i) => (i.value = ''));
       if (form.dataset.success) location.assign(form.dataset.success);
     } catch (error) {
-      feedback.textContent = error instanceof Error ? error.message : genericError();
+      setFeedback(feedback, 'error', error instanceof Error ? error.message : genericError());
     } finally {
+      unlock();
       button.disabled = false;
+      button.removeAttribute('aria-busy');
     }
   });
+}
 
 // Register submit handlers before consuming a link, including same-page hash navigation.
 readPrivateLink();

@@ -70,3 +70,33 @@ test('navigation and unknown routes', async ({ page }) => {
   await expect(page).toHaveURL(/\/fr\/tournois\//);
   expect((await page.goto('/fr/unknown/'))?.status()).toBe(404);
 });
+
+test('sticky navigation retains context, keyboard dismissal and visible anchor targets', async ({
+  page,
+}) => {
+  await page.goto('/en/editions/game-27/tournois/league-of-legends/');
+  await expect(page.locator('#main-nav a[aria-current="page"]')).toHaveAttribute(
+    'href',
+    '/en/tournois/',
+  );
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb', exact: true })).toContainText(
+    'Tournaments',
+  );
+  const toggle = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  }
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() =>
+      page.locator('.header').evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+    )
+    .toBe(0);
+  await page.keyboard.press('Control+Home');
+  await page.locator('.skip').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+});
