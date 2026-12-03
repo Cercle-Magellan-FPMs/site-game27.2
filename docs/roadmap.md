@@ -1,5 +1,19 @@
 # Roadmap
 
+> **Développement autonome (03/12/2026)** : la référence actuelle est [goal.md](goal.md), avec [AGENTS.md](../AGENTS.md), [backlog.md](backlog.md), [decisions.md](decisions.md) et [progress.md](progress.md). Les phases historiques ci-dessous sont conservées ; les nouvelles décisions prévalent en cas de contradiction. Aucun déploiement ni activation réelle n'est implicite.
+
+## Ordre de travail actuel
+
+- Phases 1 à 5 : socle livré, à préserver et consolider.
+- Phase 5 bis : UI/UX, identité communautaire, utilisateurs/comptes locaux, Discord OAuth2, médias, badges et restauration (réservation uniquement).
+- Carte 3D interactive uniquement, sans placement individuel.
+- Compétitions internes et externes configurables par tournoi.
+- Discord avancé : bot, rôles, salons, commandes, notifications.
+- Looking For Team.
+- Sécurité, performances, sauvegardes préparées sans destination, supervision, passation et préparation à la production (phase 6). Travaux transversaux à chaque lot.
+
+L'ordre peut être adapté selon les dépendances. Chaque lot stable est déployé uniquement sur GAME dev après tests et CI ; les opérations réelles restent fermées. Voir le backlog pour l'état réel et les preuves.
+
 ## Phase 1 — Livrée
 
 Site public FR/EN, fondation multi-éditions, design system, fiches tournois, états vides honnêtes pour les archives et photos non vérifiées, quatre maquettes, Docker, CI et documentation. Pas de collecte de coordonnées, compte, inscription ou paiement. Les contenus restent des fichiers structurés.
@@ -53,7 +67,7 @@ La phase 4 implémente désormais inscriptions et équipes avec activation réel
 
 ## Backlog complémentaire — à planifier après la phase 5
 
-Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont proposées et restent à valider. Ne pas retarder la phase 5 en cours ; conserver le CMS multi-éditions, FR/EN, le RBAC par périmètre et les verrous de mise en service.
+Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont proposées et restent à valider. La phase 5 étant livrée, réaliser les modules obligatoires selon le nouvel objectif ; conserver le CMS multi-éditions, FR/EN, le RBAC par périmètre et les verrous de mise en service.
 
 ### Ergonomie et administration (priorité proposée : haute, avant production)
 
@@ -66,7 +80,7 @@ Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont 
 
 - [ ] **Onglet Restauration FR/EN** : menu administrable par édition avec catégories, descriptions, prix, disponibilité, horaires et informations allergènes à valider ; consultation publique.
 - [ ] **Commandes** : panier, commande liée au participant ou à un identifiant de retrait, quantités, créneaux éventuels, suivi des états (en attente, confirmée, en préparation, prête, retirée, annulée). Prévoir le stock et les commandes concurrentes si une limite existe.
-- [ ] **Administration restauration** : rôle dédié limité à l’édition, gestion du menu, des disponibilités, des commandes et du retrait. Réutiliser le module financier de phase 5 si des paiements sont nécessaires, sans modifier les droits d’entrée ou de tournoi. Modalités de commande, paiement, annulation et retrait à valider.
+- [ ] **Administration restauration** : rôle dédié limité à l’édition, gestion du menu, des disponibilités, des commandes et du retrait. Réservation uniquement : aucun paiement intégré, aucun lien avec le registre financier ni modification des droits d’entrée ou de tournoi. Créneau de retrait obligatoire, capacité transactionnelle. Modalités de commande, annulation et retrait à valider.
 
 ### Plan interactif 3D de l’infrastructure (module complémentaire)
 
@@ -84,7 +98,7 @@ Demandes du porteur du projet. Les priorités et les modalités ci-dessous sont 
 ### Décisions et dépendances
 
 - Déterminer les cas d’usage des comptes sans email (joueurs, personnel, comptes temporaires), leurs droits et leur cycle de vie.
-- Valider les modalités de restauration, les moyens de paiement, le stock et les responsabilités.
+- Valider les modalités de restauration, les créneaux, les stocks et les responsabilités ; aucun système de paiement intégré.
 - Récupérer les plans de l’infrastructure et définir les zones à représenter.
 - Recette FR/EN, mobile/desktop, sécurité, accessibilité, sauvegarde et non-régression avant déploiement sur GAME dev ; aucune mise en production implicite.
 

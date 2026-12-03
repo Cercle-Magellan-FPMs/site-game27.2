@@ -1,0 +1,43 @@
+# Registre des décisions GAME
+
+## Décisions du porteur du projet (validées)
+
+| ID | Décision |
+|---|---|
+| D-01 | Toutes les fonctionnalités du backlog validé doivent être réalisées ; conserver et consolider phases 1–5. |
+| D-02 | Compétitions internes et intégrations externes, configurables par tournoi. |
+| D-03 | Discord complet : OAuth2 facultatif, profils, bot, rôles, salons, slash commands, notifications. Site source de vérité ; pas de droits GAME issus des rôles Discord. |
+| D-04 | Carte 3D interactive uniquement ; aucun placement ou réservation de places individuelles. |
+| D-05 | Identité rétro gaming et charte Magellan conservées ; liberté d'améliorer les interfaces. |
+| D-06 | Autonomie technique ; accord uniquement pour secrets, décisions métier importantes et opérations risquées (voir AGENTS.md). |
+| D-07 | Déploiement après chaque lot stable et testé exclusivement sur GAME dev ; push direct main, sans PR. |
+| D-08 | Objectif GAME dev techniquement prêt pour production ; aucune modification ou activation de production. |
+| D-09 | Préparer système de sauvegarde indépendante sans configurer de destination. |
+| D-10 | Restauration = réservation anticipée avec créneau de retrait, sans paiement intégré ni écriture financière. |
+| D-11 | Feedback intégré plutôt que toasts ; navigation sticky et interactions visibles. |
+| D-12 | Pseudos, usernames et photos de profil pour les interactions, UUID internes ; possibilité d'utiliser profil Discord. |
+| D-13 | Création administrative de comptes réellement sans email, sans affaiblissement de l'authentification. |
+| D-14 | Upload direct des médias en édition de tournoi ; badges imprimables. |
+| D-15 | L'achat d'une place de tournoi payant inclut l'entrée GAME ; inscription générale administrative distincte. |
+| D-16 | Création publique des comptes maintenue ouverte, opérations événementielles réelles fermées jusqu'à autorisation. |
+| D-17 | Conserver Astro SSR, Better Auth, PostgreSQL/Drizzle, multi-éditions, FR/EN et infrastructure actuelle. Pas de modification NPM/DNS/pfSense/Kubernetes/autres services. |
+| D-18 | Ne pas activer de prestataire bancaire réel ou paiement en ligne dans cet objectif ; préserver le registre financier manuel. |
+
+## Cadrage technique proposé (adopté pour l'objectif, choix précis à confirmer par l'agent)
+
+- T-01 : username GAME distinct du username Discord, sources pseudo/avatar indépendantes ; protection des anciens usernames ; découvrabilité volontaire.
+- T-02 : utiliser extensions supportées Better Auth ; documenter un blocage réel des comptes sans email plutôt que créer de fausses adresses ou un système d'auth parallèle.
+- T-03 : modèle badge configurable, A4 par défaut, QR facultatif réutilisant le billet ; aucune mutation financière ou présence lors de l'impression.
+- T-04 : rôle catering par édition ; référence courte, stocks/capacités transactionnels, vue cuisine, QR de retrait facultatif.
+- T-05 : GLB/glTF et bibliothèque 3D adaptée (Three.js envisagé) ; démo explicitement fictive en l'absence de plans réels ; fallback 2D.
+- T-06 : formats internes minimaux élimination simple/double et groupes avec qualification ; au moins un adaptateur externe concret (Challonge/Toornament selon faisabilité), mode manuel également possible.
+- T-07 : Discord dev/prod distincts ; serveur test dédié ; bot service indépendant si justifié ; permissions minimales et dry-run, rôles/salons explicitement gérés, archivage sans suppression automatique d'historique.
+- T-08 : LFT volontaire, modéré, sans annuaire anonyme ni messagerie générale.
+- T-09 : déploiement par lots ; migrations compatibles, restauration isolée avant migration, aucune sauvegarde distante annoncée active.
+- T-10 : modules opérationnels sous verrous indépendants, simulation isolée et recette réelle distincte.
+
+L'agent peut préciser ou remplacer un choix technique ordinaire avec justification et preuve, sans changer les exigences du porteur. Consigner date, ID, contexte, options, décision et conséquences. Les règles métier, les dépenses et les opérations risquées nécessitent autorisation.
+
+## Décisions métier et validations encore nécessaires
+
+Voir docs/open-questions.md et EXT-01 à EXT-09 de backlog.md : modalités des comptes locaux, tarifs/règlements/IBAN/annulations/mineurs, prix/menu/allergènes/créneaux, dimensions badges, plans autorisés, Discord et fournisseur de compétition, confidentialité/conservation/fiscalité, recette physique, réception Gmail, sauvegarde indépendante. Ne pas inventer ces décisions. Prévoir configuration et valeurs sûres par défaut sous verrous.
