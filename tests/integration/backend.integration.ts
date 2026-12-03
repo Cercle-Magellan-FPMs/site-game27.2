@@ -1,3 +1,5 @@
+import { GET as playersGet } from '../../src/pages/api/players';
+import { searchPlayers } from '../../src/server/services/players';
 import {
   POST as avatarPost,
   GET as avatarGet,
@@ -474,6 +476,54 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
         } as never)
       ).status,
     ).toBe(404);
+  });
+  it('searches shared handles or opted-in nicknames without exposing private identity or enumerating anonymous accounts', async () => {
+    const a = await account(),
+      b = await account();
+    const details = {
+      firstName: 'Private',
+      lastName: 'LegalName',
+      language: 'fr',
+      username: 'HiddenPixel',
+      nickname: 'Shared Pixel',
+      discord: 'discord_find',
+      discoverable: false,
+    };
+    expect((await b.c.account('profile', details)).status).toBe(200);
+    expect(await searchPlayers(a.p, 'Shared')).toEqual([]);
+    expect(await searchPlayers(a.p, 'discord_find')).toEqual([]);
+    expect(await searchPlayers(a.p, '%__')).toEqual([]);
+    const exact = await searchPlayers(a.p, '@HIDDENPIXEL');
+    expect(exact).toHaveLength(1);
+    expect(Object.keys(exact[0]).sort()).toEqual(['avatar', 'id', 'nickname', 'username']);
+    expect(exact[0].id).toBe(b.p.user.id);
+    expect(JSON.stringify(exact)).not.toContain(b.email);
+    expect(JSON.stringify(exact)).not.toContain('LegalName');
+    expect((await b.c.account('profile', { ...details, discoverable: true })).status).toBe(200);
+    expect((await searchPlayers(a.p, 'Shared')).map((x) => x.id)).toEqual([b.p.user.id]);
+    expect((await searchPlayers(a.p, 'discord_find')).map((x) => x.id)).toEqual([b.p.user.id]);
+    const url = new URL(origin + '/api/players?q=hiddenpixel');
+    expect((await playersGet({ request: new Request(url), url } as never)).status).toBe(401);
+    expect(
+      (await playersGet({ request: new Request(url, { headers: a.c.headers() }), url } as never))
+        .status,
+    ).toBe(200);
+    await getDb().update(s.user).set({ disabledAt: new Date() }).where(eq(s.user.id, b.p.user.id));
+    expect(await searchPlayers(a.p, 'hiddenpixel')).toEqual([]);
+    await expect(searchPlayers(b.p, 'hiddenpixel')).rejects.toThrow('UNAUTHENTICATED');
+    let limited = false;
+    for (let i = 0; i < 31; i++) {
+      const response = await playersGet({
+        request: new Request(url, { headers: a.c.headers() }),
+        url,
+      } as never);
+      if (response.status === 429) {
+        limited = true;
+        break;
+      }
+      expect(response.status).toBe(200);
+    }
+    expect(limited).toBe(true);
   });
   it('updates optional international profile and revokes sessions', async () => {
     const a = await account();

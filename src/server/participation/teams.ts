@@ -270,7 +270,12 @@ export async function teamDetail(actor: Principal, id: string) {
     t = await findTeam(tx, id);
   await member(tx, actor.user.id, id);
   const members = await tx
-    .select({ userId: s.teamMembership.userId, nickname: s.profile.nickname })
+    .select({
+      userId: s.teamMembership.userId,
+      nickname: s.profile.nickname,
+      username: s.profile.username,
+      avatarKey: s.profile.avatarKey,
+    })
     .from(s.teamMembership)
     .leftJoin(s.profile, eq(s.profile.userId, s.teamMembership.userId))
     .where(and(eq(s.teamMembership.teamId, id), isNull(s.teamMembership.leftAt)));
@@ -295,7 +300,13 @@ export async function teamDetail(actor: Principal, id: string) {
     state: t.state,
     captainUserId: t.captainUserId,
     logo: t.logoKey ? '/team-media/' + t.id : undefined,
-    members: members.map((m) => ({ ...m, label: m.nickname || 'Player ' + m.userId.slice(0, 6) })),
+    members: members.map(({ avatarKey, ...m }) => ({
+      ...m,
+      label: m.nickname || m.username || 'Player',
+      avatar: avatarKey
+        ? '/api/avatar?userId=' + encodeURIComponent(m.userId)
+        : '/images/avatar-default.svg',
+    })),
     invitations: invitations.map((i) => ({
       ...i,
       state: i.state === 'pending' && i.expiresAt.getTime() <= Date.now() ? 'expired' : i.state,

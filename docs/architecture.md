@@ -38,3 +38,7 @@ Migrations opérateur séparées, jamais au démarrage web ; comptes runtime/mig
 ## Identité communautaire
 
 lib/username.ts centralise la normalisation pure ; services/profile.ts applique les réservations sous verrous PostgreSQL. services/avatar.ts gère le recadrage sûr et la propriété des fichiers personnels sur le stockage existant ; pages/api/avatar.ts contrôle session, origine, taille des requêtes et rate limiting. ProfileAvatar.astro et scripts/avatar.ts proposent un aperçu local sans URL externe. L’UUID Better Auth demeure l’identité relationnelle. Voir community-identity.md ; recherche et Discord restent des lots distincts.
+
+## Recherche de joueurs et invitations visuelles
+
+services/players.ts borne les résultats aux identités publiques minimales, contrôle l’activité du demandeur, le consentement aux recherches partielles et le rate limiting. GET /api/players exige une session vérifiée ; scripts/player-picker.ts fournit la sélection avatar/pseudo/@username et une confirmation explicite, puis réutilise le service d’invitations existant par UUID. lib/player-identity.ts centralise les libellés sans noms administratifs ni UUID affichés. Les verrous et l’acceptation individuelle restent ceux du module inscriptions ; aucune adhésion n’est créée par la recherche.

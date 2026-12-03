@@ -1319,3 +1319,44 @@ button[aria-busy='true']::before {
   max-width: 100%;
   min-width: 0;
 }
+
+.player-picker {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  margin-block: 1rem;
+}
+.player-picker label {
+  display: grid;
+  gap: 0.5rem;
+}
+.player-picker ul {
+  list-style: none;
+  padding: 0;
+}
+.player-picker li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.player-picker li span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
+}
+.player-picker img {
+  border-radius: 0.25rem;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+
+.player-avatar {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+}

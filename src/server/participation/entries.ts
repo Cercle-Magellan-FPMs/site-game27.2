@@ -862,6 +862,8 @@ export async function entryDetail(actor: Principal, id: string) {
       regulationHash: s.entryPlayer.regulationHash,
       withdrawnAt: s.entryPlayer.withdrawnAt,
       nickname: s.profile.nickname,
+      username: s.profile.username,
+      avatarKey: s.profile.avatarKey,
     })
     .from(s.entryPlayer)
     .leftJoin(s.profile, eq(s.profile.userId, s.entryPlayer.userId))
@@ -898,8 +900,11 @@ export async function entryDetail(actor: Principal, id: string) {
     replacementConditions: config.data.replacementConditions,
     gameIdentifiers: config.data.gameIdentifiers,
     owner,
-    players: players.map((p) => ({
+    players: players.map(({ avatarKey, ...p }) => ({
       ...p,
+      avatar: avatarKey
+        ? '/api/avatar?userId=' + encodeURIComponent(p.userId)
+        : '/images/avatar-default.svg',
       needsConfirmation:
         !p.confirmedAt || p.regulationHash !== regulationHash('tournament', config.data),
     })),

@@ -112,3 +112,7 @@ Le socle phases 1–5 est réinventorié avant extension. Le lot initial consoli
 ## Identité communautaire — lot initial
 
 Username canonique et réservations, pseudo conservé, bio/découvrabilité volontaires, avatar personnel recadré et stocké sur le volume existant : implémentation en recette, voir community-identity.md et progress.md. Les migrations 0014/0015 doivent être restaurées et répétées en isolation avant GAME dev. Aucune activation événementielle. Prochaine étape : recherche et invitations visuelles ID-03, puis administration des utilisateurs et comptes locaux/OAuth selon leurs dépendances.
+
+## ID-03 — invitations visuelles
+
+Lot suivant en recette : recherche authentifiée à consentement explicite pour les recherches partielles, sélection avatar/pseudo/@username et confirmation du destinataire, accord individuel conservé. Aucune ouverture des opérations événementielles. Les preuves et le commit effectivement déployé sont consignés dans progress.md avant passage au lot utilisateurs.

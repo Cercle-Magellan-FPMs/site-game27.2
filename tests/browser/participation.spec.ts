@@ -136,7 +136,8 @@ async function fixture() {
 }
 async function player(request: APIRequestContext, page: Page, language: string) {
   const email = 'phase4-browser-' + randomUUID() + '@example.invalid',
-    nickname = 'Pixel-' + randomUUID().slice(0, 6);
+    nickname = 'Pixel-' + randomUUID().slice(0, 6),
+    username = 'player_' + randomUUID().replaceAll('-', '').slice(0, 10);
   const created = await request.post(base + '/api/auth/sign-up/email', {
     headers: { origin: base },
     data: {
@@ -174,6 +175,7 @@ async function player(request: APIRequestContext, page: Page, language: string) 
           firstName: 'Fictional',
           lastName: 'Player',
           nickname,
+          username,
           language,
           phone: '',
           phoneCountry: 'BE',
@@ -182,7 +184,7 @@ async function player(request: APIRequestContext, page: Page, language: string) 
     ).status(),
   ).toBe(200);
   const account = await (await page.request.get(base + '/api/account/state')).json();
-  return { email, nickname, userId: account.user.id };
+  return { email, nickname, username, userId: account.user.id };
 }
 async function selectEdition(
   page: Page,
@@ -241,12 +243,16 @@ for (const language of ['fr', 'en']) {
       await page
         .getByRole('button', { name: fr ? 'Créer mon équipe' : 'Create my team', exact: true })
         .click();
-      await expect(page.locator('[data-participation-detail] [name=inviteTarget]')).toBeVisible();
+      const picker = page.locator('[data-player-picker]');
+      await expect(picker.locator('[name=playerQuery]')).toBeVisible();
       const teamId = new URL(page.url()).searchParams.get('teamId')!;
-      await page.locator('[name=inviteTarget]').fill(friend.email);
-      await page
-        .getByRole('button', { name: fr ? 'Envoyer l’invitation' : 'Send invitation', exact: true })
-        .click();
+      await picker.locator('[name=playerQuery]').fill('@' + friend.username);
+      await picker.getByRole('button', { name: fr ? 'Rechercher' : 'Search', exact: true }).click();
+      const found = picker.locator('[data-player-results] li');
+      await expect(found).toHaveCount(1);
+      await expect(found).toContainText(friend.nickname + ' · @' + friend.username);
+      await expect(found).not.toContainText(friend.email);
+      await found.getByRole('button').click();
       await expect(page.locator('[data-participation-feedback]')).toContainText(
         fr ? 'Demande enregistrée' : 'Request recorded',
       );
@@ -274,9 +280,11 @@ for (const language of ['fr', 'en']) {
         fr ? 'Composition pour ce tournoi' : 'Roster for this tournament',
       );
       const entryId = new URL(page.url()).searchParams.get('entryId')!;
-      await page.getByRole('combobox', { name: cap.nickname, exact: true }).selectOption('starter');
       await page
-        .getByRole('combobox', { name: friend.nickname, exact: true })
+        .getByRole('combobox', { name: cap.nickname + ' · @' + cap.username, exact: true })
+        .selectOption('starter');
+      await page
+        .getByRole('combobox', { name: friend.nickname + ' · @' + friend.username, exact: true })
         .selectOption('starter');
       await page
         .getByRole('button', {

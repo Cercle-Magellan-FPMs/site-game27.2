@@ -8,7 +8,7 @@ Forme canonique : NFKC, espaces extérieurs retirés, minuscules, 3–24 lettres
 
 `username_claim` réserve les noms anciens et actuels. Un ancien nom peut être repris par son propriétaire initial, jamais par un autre compte. La suppression du compte conserve la réservation avec propriétaire nul : aucune réattribution automatique. Les changements sont audités sans copie du username dans le journal. La conservation de cette protection contre l’usurpation doit être intégrée à la politique de conservation encore à valider.
 
-Le profil ajoute une bio facultative de 280 caractères et une découvrabilité volontaire, désactivée par défaut. La recherche communautaire et les invitations visuelles feront l’objet du lot ID-03 ; le réglage ne crée pas d’annuaire public et l’interface indique explicitement cette disponibilité future. Aucune coordonnée ni nom administratif n’est exposé par ces ajouts.
+Le profil ajoute une bio facultative de 280 caractères et une découvrabilité volontaire, désactivée par défaut. La recherche communautaire et les invitations visuelles sont décrites dans le lot ID-03 ci-dessous ; le réglage ne crée pas d’annuaire public. Aucune coordonnée ni nom administratif n’est exposé par ces ajouts.
 
 ## Avatar personnel
 
@@ -29,3 +29,11 @@ Les fichiers d’avatars sont inclus dans la sauvegarde du volume. Lors d’une 
 ## Recette
 
 Sur des comptes fictifs en base isolée : collision concurrente de casse, noms réservés, changement/reprise par le propriétaire, interdiction de réattribution après suppression, client ancien sans nouveaux champs, maintien des UUID/pseudos ; téléversement réel, recadrage, suppression des métadonnées, limites/type, CSRF, refus d’un destinataire injecté, remplacement des fichiers, lecture authentifiée et suppression personnelle. Parcours FR/EN mobile/desktop et clavier, erreurs/retry du profil et absence de régression auth/MFA/CMS/inscriptions/finances.
+
+## Recherche et invitations visuelles — lot ID-03
+
+La route GET /api/players exige une session vérifiée ; aucun annuaire anonyme. Requête normalisée de 3 à 40 caractères, dix résultats maximum, trente requêtes par minute par compte. Un username exact, éventuellement préfixé par @, peut être partagé et recherché même sans découvrabilité partielle. La recherche partielle de pseudo/username et la recherche exacte du pseudo Discord renseigné sont réservées aux profils ayant accepté la découvrabilité. Ce pseudo Discord saisi manuellement n’est pas une preuve de liaison OAuth.
+
+Les résultats renvoient uniquement référence interne, pseudo, username et URL d’avatar ; aucun email, téléphone, nom administratif ou secret. Compte désactivé, non vérifié ou en suppression exclu. Les wildcards SQL saisies sont échappées ; aucune requête globale vide. Le capitaine sélectionne visuellement un joueur et confirme avant l’envoi. La route d’invitation continue à vérifier son équipe, son édition, les verrous, les doublons, l’expiration et l’accord individuel du destinataire. Une recherche ne confère jamais de permission ni d’adhésion. L’ancien ciblage UUID reste une compatibilité API interne, sans champ UUID à partager dans l’interface.
+
+Les membres et compositions utilisent pseudo/@username et avatar local, avec avatar de secours. Renommer un compte ne réécrit pas les compositions historiques ni les relations ; un UUID n’est pas utilisé comme libellé humain. L’interface d’administration étendue reste un lot suivant. L’envoi des invitations et la gestion des équipes restent soumis aux verrous événementiels existants, fermés sur GAME dev.

@@ -8,12 +8,12 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | BASE-02  | P0       | Recette non-régression auth, CMS, inscriptions, finance, billets, accueil et permissions              | BASE-01                  | VERIFIED     |
 | UX-01    | P0       | Navigation sticky, responsive et contexte édition                                                     | BASE-01                  | DEPLOYED     |
 | UX-02    | P0       | Feedback intégré, loaders, erreurs, sauvegarde, formulaires et composants                             | BASE-01                  | IN_PROGRESS  |
-| ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | VERIFIED     |
-| ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | VERIFIED     |
-| ID-03    | P1       | Recherche, invitations par username et identité cohérente                                             | ID-01, ID-02             | TODO         |
-| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | VERIFIED     |
+| ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | DEPLOYED     |
+| ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | DEPLOYED     |
+| ID-03    | P1       | Recherche, invitations par username et identité cohérente                                             | ID-01, ID-02             | VERIFIED     |
+| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | DEPLOYED     |
 | USER-02  | P1       | Étude Better Auth et vrais comptes sans email, récupération et MFA                                    | BASE-01, ID-01           | TODO         |
-| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | VERIFIED     |
+| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | DEPLOYED     |
 | OAUTH-02 | P1       | Sources pseudo/avatar, cache, synchro, panel et erreurs                                               | OAUTH-01, ID-02          | TODO         |
 | OAUTH-03 | P2       | Recette OAuth réelle avec application dev                                                             | OAUTH-01–02, EXT-01      | TODO         |
 | MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | TODO         |
@@ -37,7 +37,7 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | BOT-03   | P1       | Slash commands et adhésion explicite                                                                  | BOT-01                   | TODO         |
 | BOT-04   | P1       | Outbox Discord, notifications, préférences et retries                                                 | BOT-01, FOOD-03, COMP-03 | TODO         |
 | BOT-05   | P2       | Recette bot sur serveur de test dédié                                                                 | BOT-01–04, EXT-02        | TODO         |
-| LFT-01   | P1       | Annonces volontaires, recherche, critères, demandes/invitations                                       | ID-03                    | TODO         |
+| LFT-01   | P1       | Annonces volontaires, recherche, critères, demandes/invitations                                       | ID-03                    | VERIFIED     |
 | LFT-02   | P1       | Expiration, signalement, modération et activations                                                    | LFT-01                   | TODO         |
 | OPS-01   | P0       | Sauvegarde/restauration chiffrée, procédures rollback par lot                                         | BASE-01                  | TODO         |
 | OPS-02   | P1       | Sauvegardes automatisables, rétention, supervision, adaptateurs distants sans destination             | OPS-01                   | TODO         |

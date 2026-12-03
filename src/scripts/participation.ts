@@ -1,3 +1,5 @@
+import { playerLabel } from '../lib/player-identity';
+import { playerPicker } from './player-picker';
 import { messages, genericError } from './account';
 import { participationLabel, participationError } from '../lib/participation-i18n';
 import type { Language } from '../lib/i18n';
@@ -64,6 +66,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, value?: string) {
   const e = document.createElement(tag);
   if (value !== undefined) e.textContent = value;
   return e;
+}
+function avatarRow(person: { avatar?: string }, name: string) {
+  const row = el('li', name),
+    image = el('img');
+  image.src = person.avatar || '/images/avatar-default.svg';
+  image.alt = '';
+  image.width = image.height = 40;
+  image.className = 'player-avatar';
+  row.prepend(image);
+  return row;
 }
 function label(title: string, field: HTMLElement) {
   const e = el('label');
@@ -290,12 +302,20 @@ function overview() {
   content!.append(c);
   const player = card(text('Mon identifiant de joueur', 'My player ID'));
   player.append(
-    el('p', state.userId),
+    el(
+      'p',
+      state.profile?.username
+        ? '@' + state.profile.username
+        : text(
+            'Choisissez votre identifiant dans Mon profil.',
+            'Choose your username in My profile.',
+          ),
+    ),
     el(
       'p',
       text(
-        'Partagez cet identifiant directement avec votre capitaine pour être invité. Vos coordonnées ne sont pas publiques.',
-        'Share this ID directly with your captain to receive an invitation. Your contact details are private.',
+        'Partagez votre @identifiant avec votre capitaine pour être invité. Vos coordonnées ne sont pas publiques.',
+        'Share your @username with your captain to receive an invitation. Your contact details are private.',
       ),
     ),
   );
@@ -459,7 +479,13 @@ async function teamDetail(id: string) {
   }
   const ul = el('ul');
   for (const m of t.members) {
-    const li = el('li', m.nickname || text('Joueur ', 'Player ') + m.userId.slice(0, 6));
+    const li = el('li');
+    const avatar = el('img');
+    avatar.src = m.avatar;
+    avatar.alt = '';
+    avatar.width = avatar.height = 40;
+    avatar.className = 'player-avatar';
+    li.append(avatar, el('span', playerLabel(m, lang)));
     if (m.userId === t.captainUserId) li.append(el('strong', ' · ' + text('Capitaine', 'Captain')));
     if (cap && m.userId !== state.userId)
       li.append(
@@ -503,11 +529,17 @@ async function teamDetail(id: string) {
     );
     logo.form.append(label(text('Image, 10 Mo maximum', 'Image, up to 10 MB'), file), logo.submit);
     c.append(logo.form);
-    const mode = select([
-        { value: 'email', label: text('Email connu du capitaine', 'Email known to the captain') },
-        { value: 'playerId', label: text('Identifiant de joueur partagé', 'Shared player ID') },
-      ]),
-      target = input();
+    c.append(
+      playerPicker(async (player) => {
+        await mutate('team-invite', { id, playerId: player.id });
+        if (feedback)
+          feedback.textContent = text(
+            'Demande enregistrée. Le joueur doit accepter son invitation.',
+            'Request recorded. The player must accept the invitation.',
+          );
+      }),
+    );
+    const target = input('', 'email');
     target.required = true;
     target.maxLength = 254;
     target.name = 'inviteTarget';
@@ -515,7 +547,7 @@ async function teamDetail(id: string) {
       text('Inviter un joueur', 'Invite a player'),
       text('Envoyer l’invitation', 'Send invitation'),
       async () => {
-        await mutate('team-invite', { id, [mode.value]: target.value });
+        await mutate('team-invite', { id, email: target.value });
         if (feedback)
           feedback.textContent = text(
             'Demande enregistrée. Une invitation n’ajoute jamais automatiquement un membre.',
@@ -523,12 +555,13 @@ async function teamDetail(id: string) {
           );
       },
     );
-    invite.form.append(
-      label(text('Mode d’invitation', 'Invitation method'), mode),
-      label(text('Destinataire', 'Recipient'), target),
-      invite.submit,
+    invite.form.append(label(text('Destinataire', 'Recipient'), target), invite.submit);
+    const legacyInvite = el('details');
+    legacyInvite.append(
+      el('summary', text('Inviter par email connu', 'Invite by known email')),
+      invite.form,
     );
-    c.append(invite.form);
+    c.append(legacyInvite);
     for (const i of t.invitations) {
       const line = el('p', status(i.state) + ' · ' + date(i.expiresAt));
       if (i.state === 'pending')
@@ -544,7 +577,7 @@ async function teamDetail(id: string) {
       const next = select(
         candidates.map((m: any) => ({
           value: m.userId,
-          label: m.nickname || text('Joueur ', 'Player ') + m.userId.slice(0, 6),
+          label: playerLabel(m, lang),
         })),
       );
       const transfer = form(
@@ -813,9 +846,9 @@ async function entryDetail(id: string) {
     ul = el('ul');
   for (const p of selected)
     ul.append(
-      el(
-        'li',
-        (p.nickname || text('Joueur ', 'Player ') + p.userId.slice(0, 6)) +
+      avatarRow(
+        p,
+        playerLabel(p, lang) +
           ' · ' +
           status(p.position) +
           ' · ' +
@@ -858,7 +891,7 @@ async function entryDetail(id: string) {
           existing?.position || '',
         );
       choices[p.userId] = choice;
-      f.form.append(label(p.nickname || text('Joueur ', 'Player ') + p.userId.slice(0, 6), choice));
+      f.form.append(label(playerLabel(p, lang), choice));
     }
     if (entry.state === 'accepted')
       f.form.append(
