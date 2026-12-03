@@ -57,3 +57,7 @@ La demande authentifiée et réauthentifiée désactive le compte et révoque se
 ## Conservation en phase 3
 
 Le CMS ne recrée ni comptes, ni sessions, ni enrôlements MFA. La bêta reste ouverte à toutes les adresses selon les paramètres autorisés, sans code ni liste. La vérification automatique au clic et les contrôles de réauthentification sont conservés. Le choix de l’édition mise en avant ne change pas le Gmail utilisé pour les emails de comptes : l’activation d’une autre configuration est explicite dans le panel Emails. Les nouvelles fonctions CMS exigent les mêmes preuves MFA côté serveur ; aucun lien de prévisualisation ne contourne ces contrôles.
+
+## Comptes sans email
+
+L’étude du 3 décembre 2026 confirme que Better Auth 1.7.29, dernière stable vérifiée, impose encore un email à chaque compte. Aucun compte local avec fausse adresse, schéma nul forcé, fork ou système d’authentification parallèle. USER-02 reste bloqué par le support stable amont ; voir local-accounts-study.md pour les sources, preuves et conditions de reprise. Les autres fonctionnalités et les comptes ordinaires continuent indépendamment.

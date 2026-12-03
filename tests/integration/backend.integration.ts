@@ -52,7 +52,7 @@ import {
   authorize,
   ensureTournamentRole,
 } from '../../src/server/services/permissions';
-import { manageUser } from '../../src/server/services/admin';
+import { manageUser, adminState } from '../../src/server/services/admin';
 import { baseRoles, resourceIds } from '../../src/server/db/resource-ids';
 import { ALL as authRoute } from '../../src/pages/api/auth/[...all]';
 import { GET as resourceRoute } from '../../src/pages/api/admin/resources/[...resource]';
@@ -524,6 +524,77 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
       expect(response.status).toBe(200);
     }
     expect(limited).toBe(true);
+  });
+  it('does not combine user-directory scope from one edition with an unrelated role in another', async () => {
+    const c = await account();
+    await enableMfa(c.c);
+    c.p = await c.c.principal();
+    const editionId = resourceIds['edition-game-27'],
+      otherId = randomUUID(),
+      roleId = randomUUID();
+    const [existing] = await getDb().select().from(s.edition).where(eq(s.edition.id, editionId));
+    await getDb()
+      .insert(s.edition)
+      .values({ ...existing, id: otherId, legacyId: otherId, slug: 'scope-' + otherId });
+    await getDb()
+      .insert(s.roleDefinition)
+      .values({
+        id: roleId,
+        name: 'limited-edition-' + roleId,
+        scope: 'edition',
+        administrative: true,
+      });
+    await getDb().insert(s.rolePermission).values({ roleId, permissionId: 'tournament.read' });
+    await getDb()
+      .insert(s.roleAssignment)
+      .values([
+        { userId: c.p.user.id, roleId: baseRoles.comitee, scope: 'edition', editionId },
+        { userId: c.p.user.id, roleId, scope: 'edition', editionId: otherId },
+      ]);
+    await getDb().insert(s.tournament).values({
+      id: randomUUID(),
+      editionId: otherId,
+      legacyId: randomUUID(),
+      slug: 'other-tournament',
+      name: 'Other private tournament',
+      confirmed: false,
+    });
+    await getDb()
+      .insert(s.auditEvent)
+      .values({ actorId: c.p.user.id, action: 'other.private-action', editionId: otherId });
+    const state = await adminState(c.p, editionId);
+    expect(state.editions.map((e) => e.id)).not.toContain(otherId);
+    expect(state.tournaments.some((t) => t.editionId === otherId)).toBe(false);
+    expect(state.assignments.some((a) => a.editionId === otherId)).toBe(false);
+    expect(state.audit.some((a) => a.editionId === otherId)).toBe(false);
+    const response = await c.c.admin('query', { editionId, q: 'Player' });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.editions.some((e: any) => e.id === otherId)).toBe(false);
+    expect((await c.c.admin('query', { editionId: otherId, q: 'Player' })).status).toBe(403);
+    await expect(adminState(c.p, otherId)).rejects.toThrow('FORBIDDEN');
+    // Granting real users.read in B makes it selectable, without mixing B's data into A.
+    const [grant] = await getDb()
+      .insert(s.roleAssignment)
+      .values({
+        userId: c.p.user.id,
+        roleId: baseRoles.comitee,
+        scope: 'edition',
+        editionId: otherId,
+      })
+      .returning();
+    const selectedA = await adminState(c.p, editionId);
+    expect(selectedA.editions.map((e) => e.id)).toContain(otherId);
+    expect(selectedA.assignments.some((a) => a.editionId === otherId)).toBe(false);
+    expect(selectedA.audit.some((a) => a.editionId === otherId)).toBe(false);
+    const selectedB = await adminState(c.p, otherId);
+    expect(selectedB.audit.some((a) => a.action === 'other.private-action')).toBe(true);
+    await getDb().delete(s.roleAssignment).where(eq(s.roleAssignment.id, grant.id));
+    expect((await c.c.admin('query', { editionId: otherId, q: 'Player' })).status).toBe(403);
+    const r = await root();
+    const globalA = await adminState(r.p, editionId);
+    expect(globalA.assignments.some((a) => a.editionId === otherId)).toBe(false);
+    expect(globalA.audit.some((a) => a.editionId === otherId)).toBe(false);
   });
   it('updates optional international profile and revokes sessions', async () => {
     const a = await account();

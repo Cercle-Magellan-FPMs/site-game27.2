@@ -68,3 +68,7 @@ Décision du porteur : pas encore de destination indépendante de sauvegarde ; p
 Tarifs officiels, prix des remplaçants, mode par joueur/par équipe et partage entre titulaires ; validation comité de chaque proposition. Bénéficiaire/IBAN/BIC réels vérifiés, méthodes/délais, partiels/collectifs, limites de remises/gratuités, conditions d’annulation et remboursement, tardifs, émission sur place, conditions d’accès et retours. Aucun exemple n’est importé comme tarif officiel. Qualifications fiscales des reçus, conservation des données financières/présence, politique de confidentialité et responsabilités doivent être validées.
 
 Restent à préparer : sauvegarde indépendante et supervision, recette physique Android/iOS, procédure de secours et formation trésorerie/accueil avec MFA. Prestataire en ligne et intégration bancaire non choisis/non activés. Seule une décision ultérieure de mise en service ouvre séparément paiements, billetterie, check-in, inscriptions et notifications ; cette livraison ne le fait pas.
+
+## Dépendance technique — comptes sans email
+
+USER-02 : support natif stable de Better Auth pour User.email nullable encore absent au 3 décembre 2026. Aucune adresse de remplacement ni authentification parallèle autorisée. Reprendre après disponibilité d’une version stable et vérification de migration ; sinon un changement d’architecture ou de contrainte demanderait une décision explicite. Voir local-accounts-study.md ; ne bloque pas les lots indépendants.

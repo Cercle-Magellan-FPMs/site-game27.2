@@ -59,3 +59,7 @@ Le responsable de tournoi obtient operations.read dans son tournoi, avec indicat
 ## Identité communautaire
 
 Un compte vérifié peut modifier uniquement son profil et son avatar personnel ; aucun droit CMS requis. Le serveur fixe toujours userId depuis la session pour les modifications. Les autres comptes vérifiés peuvent lire uniquement l’image d’un profil actif depuis la route avatar ; aucun email, téléphone, nom administratif ou historique de username n’y figure. Les noms réservés empêchent l’imitation des identités officielles sans jamais devenir une source d’autorisation. Le changement de username conserve toutes les relations UUID et les attributions existantes.
+
+## Cumul des rôles dans le panel
+
+Un droit sans rapport dans une autre édition ne doit jamais élargir users.read. Le sélecteur d’éditions du panel se base sur cette permission explicite, puis les données de tournois, attributions et audit sont filtrées par l’édition choisie. Les contrôles serveur refusent l’édition substituée dans les requêtes. Le cumul de plusieurs rôles reste possible sans union implicite de leurs droits de lecture ; la liste du sélecteur et le périmètre des résultats sont deux notions distinctes. Test de régression QA-04, preuves dans progress.md.

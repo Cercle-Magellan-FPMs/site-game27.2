@@ -68,3 +68,30 @@ ID-01 en cours : username choisi et facultatif à la transition, forme canonique
 Recherche de joueurs connectés vérifiés, identifiant exact partagé ou recherche partielle de pseudo/username et Discord autorisée par la découvrabilité ; dix résultats maximum, trente requêtes/minute, aucune liste anonyme ni coordonnée/nom administratif. Sélection visuelle avatar/pseudo/@username, confirmation avant envoi et acceptation individuelle conservée. Le ciblage reste UUID côté serveur ; les champs UUID bruts sont retirés des interactions courantes. L’invitation par email connu reste disponible dans un volet secondaire, sans dévoiler celui du destinataire.
 
 84 tests PostgreSQL réussis, notamment recherche directe et HTTP, confidentialité, opt-in, casse, caractères de wildcard littéraux, refus anonyme/comptes désactivés et rate limiting. La recette navigateur a identifié un double gestionnaire de confirmation dans le test ajouté ; corrigé, ainsi que les sélecteurs désormais basés sur pseudo + @username. Les 40 tests Playwright sont ensuite réussis, avec recherche exacte, sélection visuelle sans email/UUID, confirmation, acceptation, composition et transfert du capitaine. Typage 135 fichiers sans diagnostic et build Astro réussis. CI et déploiement du lot restent à vérifier après publication. Aucune migration supplémentaire ni activation événementielle.
+
+## QA-04 — cumul des rôles et isolation administrative — en cours
+
+La revue de USER-01 a identifié que adminState réunissait les éditions de toutes les permissions du compte. Un rôle limité dans B pouvait ainsi élargir le résultat d’une requête autorisée pour les utilisateurs de A. Reproduction dans PostgreSQL isolé : test rouge sur la présence de B dans les éditions retournées. Aucune donnée réelle consultée pour reproduire ce cas.
+
+Correction : seules les éditions portant explicitement users.read alimentent le sélecteur. Tournois, attributions et audit utilisent l’édition sélectionnée ; un rôle sans cette permission ne peut pas élargir le périmètre. Un superadmin conserve le choix de toutes les éditions, et ses requêtes explicitement filtrées respectent aussi ce choix.
+
+Le test reproduisant le défaut passe après correction, couvre services et HTTP, refus de substitution d’édition, cumul de droits légitimes avec sélection de A/B et retrait immédiat d’une attribution. Typage sans diagnostic ; suite complète et scénario global filtré en vérification. Pas de migration, de changement de rôles existants ou d’activation. Les fonctions étendues de USER-01 restent à implémenter après cette consolidation.
+
+OPS-01 est en cours de consolidation : sauvegardes chiffrées cohérentes et restaurations isolées réelles validées pour chaque lot déjà déployé. Les preuves sont consignées ci-dessus ; automatisation/rotation/supervision et finalisation des procédures restent des tâches distinctes. Aucun stockage indépendant ni planification distante active.
+
+## USER-02 — étude native Better Auth
+
+Dernière stable vérifiée au registre : 1.7.29, identique à la dépendance installée. Documentation officielle et source locale concordantes : email reste requis ; plugin username conserve signUp.email, anonymous crée une adresse de remplacement interdite. Le support de User.email nullable est suivi en amont sous #9124, changement majeur encore ouvert. Voir local-accounts-study.md.
+
+USER-02 est BLOCKED sur ce support stable, conformément à l’exception prévue par goal.md. Aucun contournement, compte fictivement vérifié, modification de schéma email, secret ou dépendance. La permission, activation à usage unique, récupération et MFA des futurs comptes locaux ne sont pas déclarées réalisées. Les autres tâches restent réalisables et continuent ; l’objectif global reste actif.
+
+### Déploiement ID-03 — 3 décembre 2026
+
+- Commit réellement déployé : 0e80b21f6de2c23ad0032cf3378c063dffe03bec ; [CI Quality 47194992243](https://github.com/Cercle-Magellan-FPMs/site-game27.2/actions/runs/47194992243) réussie. Sauvegarde chiffrée fraîche et restauration isolée DB/médias/paramètres vérifiées, aucun changement de schéma nécessaire. Déploiement Dokploy KaQVL6Z3E5aN6WwK5pgP- terminé sur l’application existante uniquement.
+- Node non privilégié, conteneur healthy, logs sans erreur. /health et /ready HTTPS à 200 ; /api/players et /api/avatar refusent l’anonyme à 401. 32 pages FR/EN mobile/desktop et 11 ressources statiques sans panne ni violation axe/overflow. Données des 43 tables hors rate limiter préservées, clés/Gmail/paramètres inchangés, sonde média vérifiée après remplacement du conteneur puis retirée.
+- App ~51,91 Mio, DB ~53,17 Mio, CPU 0 % au relevé, ~6 298 Mio disponibles et ~16 Go de disque libres (47 % occupé). Les neuf autres services gardent leur version/image et 1/1. Aucun service supplémentaire, migration ou activation ; les six verrous restent false et les comptes de bêta restent ouverts.
+- Les invitations complètes ont été testées en base isolée/CI avec SMTP simulé, pas envoyées à des personnes réelles sur le domaine. L’envoi réel reste fermé par les verrous événementiels. Prochaine tâche : correctif de périmètres QA-04 puis fonctions du panel utilisateurs.
+
+### Vérification QA-04 avant publication
+
+38 unitaires, 85 tests d’intégration PostgreSQL et 40 Playwright réussis ; scénario final supplémentaire de requête filtrée du superadmin réussi. Typage 135 fichiers sans diagnostic, build Astro réussi. Le test a échoué avant correction puis réussi après, avec vérification HTTP et services de l’isolation A/B et du retrait immédiat. Sauvegarde fraîche/restauration préparées pour le lot ; attente de CI puis déploiement uniquement sur dev.

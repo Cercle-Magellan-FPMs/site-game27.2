@@ -53,3 +53,11 @@ Le module client partagé form-feedback conserve uniquement un instantané de co
 Username GAME facultatif pendant la transition, canonique ASCII 3–24 avec normalisation NFKC/casse. Réservations conservées par compte pour empêcher l’usurpation lors d’un changement ; aucune dérivation depuis l’email ou les noms administratifs. Les pseudos restent non uniques. Découvrabilité volontaire, fermée par défaut ; recherche livrée séparément.
 
 Avatar personnel distinct de la médiathèque CMS, fichiers sur le volume existant et référence dans profile. JPEG/PNG/WebP stricts, recadrage serveur carré 256 pixels, aucune conservation de l’original ni de ses métadonnées, aucune URL distante acceptée. La lecture exige un compte vérifié connecté et ne renvoie aucune coordonnée. Ces valeurs locales seront conservées lors de l’ajout ultérieur de sources Discord facultatives.
+
+## T-13 — 3 décembre 2026 — comptes sans email, limite stable confirmée
+
+USER-02 ne sera pas simulé avec le plugin anonymous, des emails de remplacement ou un patch isolé du schéma. Better Auth stable 1.7.29 requiert encore un email dans ses chemins natifs ; source locale, documentation et suivi #9124 vérifiés. Maintenir le socle, documenter la condition de reprise sur support stable nullable et poursuivre les lots indépendants. Aucun assouplissement de l’authentification, de la vérification email ou des exigences de MFA. Sources et fonctionnalités restant à développer dans local-accounts-study.md.
+
+## T-14 — 3 décembre 2026 — permission et contexte d’édition distincts
+
+Un cumul de rôles ne doit jamais transférer une permission d’une édition à une autre. Le panel déduit les éditions accessibles de users.read explicitement attribué et filtre ses données par l’édition choisie ; les autres permissions du compte ne servent pas à élargir cette lecture. Un superadmin conserve ses droits globaux, mais un filtre explicite d’édition est respecté. Régression reproduite puis corrigée dans services et HTTP, sans modifier les attributions existantes ni les UUID. QA-04 précède l’extension du panel USER-01.

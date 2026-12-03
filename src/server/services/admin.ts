@@ -27,13 +27,21 @@ export async function adminState(
   const db = getDb();
   const rights = await effectivePermissions(actor.user.id);
   const global = rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
-  const scopes = rights
-    .filter((r) => r.editionId && r.scope === 'edition')
-    .map((r) => r.editionId!);
+  // An unrelated permission in another edition never widens the user directory.
+  const accessibleEditions = [
+    ...new Set(
+      rights
+        .filter((r) => r.editionId && r.scope === 'edition' && r.permission === 'users.read')
+        .map((r) => r.editionId!),
+    ),
+  ];
+  const scopes = editionId
+    ? accessibleEditions.filter((id) => id === editionId)
+    : accessibleEditions;
   const editions = await db
     .select()
     .from(s.edition)
-    .where(global ? undefined : inArray(s.edition.id, scopes));
+    .where(global ? undefined : inArray(s.edition.id, accessibleEditions));
   const tournaments = await db
     .select()
     .from(s.tournament)
@@ -89,7 +97,11 @@ export async function adminState(
         .where(
           and(
             eq(s.roleAssignment.roleId, roleId),
-            global ? undefined : inArray(s.roleAssignment.editionId, scopes),
+            global
+              ? editionId
+                ? eq(s.roleAssignment.editionId, editionId)
+                : undefined
+              : inArray(s.roleAssignment.editionId, scopes),
           ),
         );
       filter.push(
@@ -136,7 +148,11 @@ export async function adminState(
     .from(s.roleAssignment)
     .where(
       and(
-        global ? undefined : inArray(s.roleAssignment.editionId, scopes),
+        global
+          ? editionId
+            ? eq(s.roleAssignment.editionId, editionId)
+            : undefined
+          : inArray(s.roleAssignment.editionId, scopes),
         pages.assignmentSearch
           ? sql`cast(${s.roleAssignment.userId} as text) like ${'%' + pages.assignmentSearch.replace(/[\\%_]/g, '\\$&') + '%'}`
           : undefined,
@@ -150,7 +166,11 @@ export async function adminState(
     .from(s.auditEvent)
     .where(
       and(
-        global ? undefined : inArray(s.auditEvent.editionId, scopes),
+        global
+          ? editionId
+            ? eq(s.auditEvent.editionId, editionId)
+            : undefined
+          : inArray(s.auditEvent.editionId, scopes),
         pages.auditSearch
           ? ilike(s.auditEvent.action, '%' + pages.auditSearch.replace(/[\\%_]/g, '\\$&') + '%')
           : undefined,

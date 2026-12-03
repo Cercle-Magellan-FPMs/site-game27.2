@@ -116,3 +116,9 @@ Username canonique et réservations, pseudo conservé, bio/découvrabilité volo
 ## ID-03 — invitations visuelles
 
 Lot suivant en recette : recherche authentifiée à consentement explicite pour les recherches partielles, sélection avatar/pseudo/@username et confirmation du destinataire, accord individuel conservé. Aucune ouverture des opérations événementielles. Les preuves et le commit effectivement déployé sont consignés dans progress.md avant passage au lot utilisateurs.
+
+## Consolidation des périmètres et comptes locaux
+
+ID-03 est déployé et vérifié sur 0e80b21 ; la consolidation QA-04 du panel élimine l’élargissement de users.read par un rôle sans rapport dans une autre édition. Tests de régression services/HTTP et requêtes filtrées réussis, publication en cours avant poursuite de USER-01.
+
+USER-02 reste BLOCKED sur le support stable Better Auth de comptes réellement sans email (EXT-10), confirmé par documentation officielle, code 1.7.29 et registre npm. Aucun email fictif ni authentification parallèle. Voir local-accounts-study.md ; poursuivre les fonctionnalités indépendantes, sans considérer cette étude comme une implémentation.
