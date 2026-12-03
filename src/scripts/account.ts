@@ -3,6 +3,14 @@ import QRCode from 'qrcode';
 const lang = document.documentElement.lang === 'en' ? 'en' : 'fr';
 export const text = (fr: string, en: string) => (lang === 'fr' ? fr : en);
 export const messages: Record<string, string> = {
+  INVALID_USERNAME: text(
+    'Choisissez un identifiant de 3 à 24 caractères : lettres non accentuées, chiffres et underscores ; les noms officiels sont réservés.',
+    'Choose a 3–24 character username: ASCII letters, digits and underscores; official names are reserved.',
+  ),
+  USERNAME_TAKEN: text(
+    'Cet identifiant est indisponible. Choisissez-en un autre.',
+    'This username is unavailable. Choose another.',
+  ),
   SMTP_CONNECTION_FAILED: text(
     'Connexion Gmail impossible. Vérifiez l’adresse et le mot de passe d’application.',
     'Gmail connection failed. Check the email address and app password.',
@@ -116,6 +124,8 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.account-form')) 
       if (kind === 'reset')
         data.token = fragmentToken || new URLSearchParams(location.search).get('token') || '';
       const payload: Record<string, unknown> = { ...data };
+      const discovery = form.querySelector<HTMLInputElement>('[name=discoverable]');
+      if (discovery) payload.discoverable = discovery.checked;
       if ('confirm' in data) payload.confirm = data.confirm === 'on';
       if (endpoint.endsWith('change-password')) payload.revokeOtherSessions = true;
       const response = await fetch(endpoint, {

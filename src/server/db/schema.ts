@@ -47,11 +47,39 @@ export const profile = pgTable(
       .primaryKey()
       .references(() => user.id, { onDelete: 'cascade' }),
     nickname: text('nickname'),
+    username: text('username').unique(),
+    bio: text('bio'),
+    avatarKey: text('avatar_key'),
+    discoverable: boolean('discoverable').notNull().default(false),
     discord: text('discord'),
     phone: text('phone'),
     phoneCountry: text('phone_country').notNull().default('BE'),
   },
-  (t) => [check('phone_e164', sql`${t.phone} is null or ${t.phone} ~ '^[+][1-9][0-9]{5,14}$'`)],
+  (t) => [
+    check('phone_e164', sql`${t.phone} is null or ${t.phone} ~ '^[+][1-9][0-9]{5,14}$'`),
+    check(
+      'profile_username_format',
+      sql`${t.username} is null or ${t.username} ~ '^[a-z0-9][a-z0-9_]{1,22}[a-z0-9]$'`,
+    ),
+    check(
+      'profile_avatar_key',
+      sql`${t.avatarKey} is null or ${t.avatarKey} ~ '^[0-9a-f-]{36}[.]webp$'`,
+    ),
+    check('profile_bio_length', sql`${t.bio} is null or char_length(${t.bio}) <= 280`),
+  ],
+);
+// Names stay reserved after renaming or deletion; identity references remain immutable UUIDs.
+export const usernameClaim = pgTable(
+  'username_claim',
+  {
+    username: text('username').primaryKey(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    claimedAt: date('claimed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    check('username_claim_format', sql`${t.username} ~ '^[a-z0-9][a-z0-9_]{1,22}[a-z0-9]$'`),
+    index('username_claim_user').on(t.userId),
+  ],
 );
 export const session = pgTable(
   'auth_session',

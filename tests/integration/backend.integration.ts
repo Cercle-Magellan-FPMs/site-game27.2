@@ -1,3 +1,9 @@
+import {
+  POST as avatarPost,
+  GET as avatarGet,
+  DELETE as avatarDelete,
+} from '../../src/pages/api/avatar';
+import { optimiseAvatar } from '../../src/server/services/avatar';
 import * as finance5 from '../../src/server/finance/service';
 import * as ticket5 from '../../src/server/finance/ticketing';
 import * as read5 from '../../src/server/finance/read';
@@ -291,6 +297,183 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
     expect(
       (await a.c.call('reset-password', { token: expired, newPassword: password + '4' })).status,
     ).not.toBe(200);
+  });
+  it('claims usernames concurrently without leaking private identity, and reserves previous names', async () => {
+    const a = await account(),
+      b = await account();
+    const payload = (username: string) => ({
+      firstName: 'Fictional',
+      lastName: 'Player',
+      language: 'fr',
+      nickname: 'Shared pseudo',
+      username,
+      bio: 'A fictional bio',
+      discoverable: false,
+    });
+    const results = await Promise.all([
+      a.c.account('profile', payload('Pixel_42')),
+      b.c.account('profile', payload('pixel_42')),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const winner = results[0].status === 200 ? a : b;
+    const loser = results[0].status === 200 ? b : a;
+    const [before] = await getDb()
+      .select()
+      .from(s.profile)
+      .where(eq(s.profile.userId, winner.p.user.id));
+    expect(before).toMatchObject({
+      username: 'pixel_42',
+      nickname: 'Shared pseudo',
+      discoverable: false,
+    });
+    expect((await winner.c.account('profile', payload('NextPlayer'))).status).toBe(200);
+    expect((await loser.c.account('profile', payload('PIXEL_42'))).status).toBe(409);
+    expect((await winner.c.account('profile', payload('pixel_42'))).status).toBe(200);
+    expect((await winner.c.principal()).user.id).toBe(winner.p.user.id);
+    expect((await winner.c.account('profile', payload('admin'))).status).toBe(400);
+    expect(
+      (await winner.c.account('profile', { ...payload('SomeName'), roles: ['superadmin'] })).status,
+    ).toBe(400);
+    // Legacy clients omit the optional identity fields without erasing them.
+    expect(
+      (
+        await winner.c.account('profile', {
+          firstName: 'Fictional',
+          lastName: 'Player',
+          language: 'en',
+          nickname: 'Preserved nickname',
+        })
+      ).status,
+    ).toBe(200);
+    const [after] = await getDb()
+      .select()
+      .from(s.profile)
+      .where(eq(s.profile.userId, winner.p.user.id));
+    expect(after).toMatchObject({
+      username: 'pixel_42',
+      bio: 'A fictional bio',
+      discoverable: false,
+      nickname: 'Preserved nickname',
+    });
+    const [audit] = await getDb()
+      .select()
+      .from(s.auditEvent)
+      .where(eq(s.auditEvent.action, 'profile.username-changed'));
+    expect(audit.actorId).toBe(winner.p.user.id);
+    expect(JSON.stringify(audit)).not.toContain('pixel_42');
+  });
+  it('keeps abandoned names reserved after account removal', async () => {
+    const a = await account(),
+      b = await account();
+    const input = {
+      firstName: 'Fictional',
+      lastName: 'Player',
+      language: 'fr',
+      username: 'RetiredPlayer',
+    };
+    expect((await a.c.account('profile', input)).status).toBe(200);
+    await getDb().delete(s.user).where(eq(s.user.id, a.p.user.id));
+    expect((await b.c.account('profile', input)).status).toBe(409);
+    const [claim] = await getDb()
+      .select()
+      .from(s.usernameClaim)
+      .where(eq(s.usernameClaim.username, 'retiredplayer'));
+    expect(claim.userId).toBeNull();
+  });
+  it('optimises only raster avatars with square crop and no private metadata', async () => {
+    const source = await sharp({
+      create: { width: 64, height: 32, channels: 3, background: '#42e1dd' },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const image = await optimiseAvatar(source, { x: 0.5, y: 0.5, zoom: 2 });
+    const meta = await sharp(image).metadata();
+    expect(meta).toMatchObject({ width: 256, height: 256, format: 'webp' });
+    expect(meta.exif).toBeUndefined();
+    expect(meta.orientation).toBeUndefined();
+    await expect(
+      optimiseAvatar(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), {
+        x: 0,
+        y: 0,
+        zoom: 1,
+      }),
+    ).rejects.toThrow('INVALID_FILE');
+    await expect(
+      optimiseAvatar(Buffer.from('not an image'), { x: 0, y: 0, zoom: 1 }),
+    ).rejects.toThrow('INVALID_FILE');
+    await expect(optimiseAvatar(source, { x: -1, y: 0, zoom: 1 })).rejects.toThrow();
+    const large = await sharp({
+      create: { width: 4097, height: 2, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    await expect(optimiseAvatar(large, { x: 0, y: 0, zoom: 1 })).rejects.toThrow('INVALID_FILE');
+  });
+  it('lets only the signed-in owner replace/remove avatars without CMS permissions and protects private storage', async () => {
+    const a = await account(),
+      b = await account();
+    const png = await sharp({
+      create: { width: 24, height: 32, channels: 3, background: '#52dfae' },
+    })
+      .png()
+      .toBuffer();
+    async function upload(actor: typeof a, inject = false, wrongOrigin = false) {
+      const form = new FormData();
+      form.set('file', new File([new Uint8Array(png)], 'fictional.png', { type: 'image/png' }));
+      if (inject) form.set('userId', b.p.user.id);
+      const headers = actor.c.headers();
+      headers.delete('content-type');
+      if (wrongOrigin) headers.set('origin', 'https://invalid.example');
+      const request = new Request(origin + '/api/avatar', { method: 'POST', headers, body: form });
+      return avatarPost({ request, url: new URL(request.url) } as never);
+    }
+    expect((await upload(a, true)).status).toBe(400);
+    expect((await upload(a, false, true)).status).toBe(403);
+    expect((await upload(a)).status).toBe(200);
+    const [first] = await getDb().select().from(s.profile).where(eq(s.profile.userId, a.p.user.id));
+    const readUrl = origin + '/api/avatar?userId=' + a.p.user.id;
+    const read = await avatarGet({
+      request: new Request(readUrl, { headers: b.c.headers() }),
+      url: new URL(readUrl),
+    } as never);
+    expect(read.status).toBe(200);
+    expect(read.headers.get('Cache-Control')).toContain('no-store');
+    expect(
+      (await avatarGet({ request: new Request(readUrl), url: new URL(readUrl) } as never)).status,
+    ).toBe(401);
+    expect((await upload(a)).status).toBe(200);
+    const [second] = await getDb()
+      .select()
+      .from(s.profile)
+      .where(eq(s.profile.userId, a.p.user.id));
+    expect(first.avatarKey).not.toBe(second.avatarKey);
+    await expect(
+      import('node:fs/promises').then((fs) => fs.stat(join(cmsFolder, first.avatarKey!))),
+    ).rejects.toThrow();
+    const deletion = (actor: typeof a, payload: unknown) =>
+      avatarDelete({
+        request: new Request(origin + '/api/avatar', {
+          method: 'DELETE',
+          headers: actor.c.headers(),
+          body: JSON.stringify(payload),
+        }),
+      } as never);
+    expect((await deletion(b, { userId: a.p.user.id })).status).toBe(400);
+    expect((await deletion(b, {})).status).toBe(200);
+    expect(
+      (await getDb().select().from(s.profile).where(eq(s.profile.userId, a.p.user.id)))[0]
+        .avatarKey,
+    ).toBe(second.avatarKey);
+    expect((await deletion(a, {})).status).toBe(200);
+    expect(
+      (
+        await avatarGet({
+          request: new Request(readUrl, { headers: a.c.headers() }),
+          url: new URL(readUrl),
+        } as never)
+      ).status,
+    ).toBe(404);
   });
   it('updates optional international profile and revokes sessions', async () => {
     const a = await account();

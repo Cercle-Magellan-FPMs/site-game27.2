@@ -108,3 +108,7 @@ Registre financier manuel, entrée incluse dans les tournois payants, tarifs fig
 ## Objectif autonome — lot UX initial (3 décembre 2026)
 
 Le socle phases 1–5 est réinventorié avant extension. Le lot initial consolide navigation sticky, fil d’Ariane, feedback accessible et protection des formulaires profil/CMS sans migration ni activation opérationnelle. Voir backlog.md et progress.md pour l’état vérifié, les preuves et les limites ; les autres contrôleurs restent à harmoniser. Le prochain lot porte sur username, pseudo, découvrabilité et avatars, fondations des modules communautaires.
+
+## Identité communautaire — lot initial
+
+Username canonique et réservations, pseudo conservé, bio/découvrabilité volontaires, avatar personnel recadré et stocké sur le volume existant : implémentation en recette, voir community-identity.md et progress.md. Les migrations 0014/0015 doivent être restaurées et répétées en isolation avant GAME dev. Aucune activation événementielle. Prochaine étape : recherche et invitations visuelles ID-03, puis administration des utilisateurs et comptes locaux/OAuth selon leurs dépendances.

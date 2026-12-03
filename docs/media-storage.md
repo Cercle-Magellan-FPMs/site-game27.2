@@ -19,3 +19,7 @@ Les deux ressources officielles déjà présentes dans le dépôt sont référen
 ## Sauvegarde et restauration
 
 Voir backup-restore.md. La base contient les références, le volume les octets : sauvegarder les deux et les clés privées séparément. Un volume persistant ne constitue pas une sauvegarde. Aucune sauvegarde distante planifiée n’est configurée à ce jour.
+
+## Avatars personnels
+
+Les avatars sont des WebP 256 × 256 détenus par profile.avatar_key, sur le même volume persistant, avec clés UUID générées. Leur téléversement/suppression ne passe pas par les permissions CMS ; seules les routes personnelles déduisent le propriétaire depuis la session. Ils ne sont jamais listés dans la médiathèque ou les galeries. Lecture authentifiée uniquement, sans cache public. Les mêmes archives chiffrées du volume incluent leurs octets ; préserver les références DB lors de la restauration et prendre en compte les avatars lors des futures purges. Détails et recette dans community-identity.md.

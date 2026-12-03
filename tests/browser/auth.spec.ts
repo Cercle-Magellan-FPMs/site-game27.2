@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -42,6 +43,9 @@ for (const language of ['fr', 'en'])
     await expect(page).toHaveURL(new RegExp(`/${language}/account/$`));
     await page.goto(`/${language}/account/profile/`);
     await page.locator('[name=nickname]').fill('Pixel Test');
+    const username = 'pixel_' + randomUUID().replaceAll('-', '').slice(0, 12);
+    await page.locator('[name=username]').fill(username.toUpperCase());
+    await page.locator('[name=bio]').fill('Fictional player bio');
     await page.locator('[name=phone]').fill('+1 202 555 0100');
     await page.locator('[name=phoneCountry]').selectOption('US');
     const profileForm = page.locator('form[data-endpoint="/api/account/profile"]');
@@ -72,13 +76,47 @@ for (const language of ['fr', 'en'])
     await expect(page.locator('[name=nickname]')).toHaveValue('Pixel Test');
     await expect(profileForm).toHaveAttribute('data-dirty', 'true');
     await profileForm.locator('button').click();
-    await expect(page.locator('[data-feedback]')).toHaveText(
+    await expect(profileForm.locator('[data-feedback]')).toHaveText(
       language === 'fr' ? 'Demande effectuée.' : 'Request completed.',
     );
     await expect(profileForm.locator('[data-feedback]')).toHaveAttribute('data-state', 'success');
     await expect(profileForm).toHaveAttribute('data-dirty', 'false');
     await page.reload();
     await expect(page.locator('[name=phone]')).toHaveValue('+12025550100');
+    await expect(page.locator('[name=username]')).toHaveValue(username);
+    await expect(page.locator('[name=bio]')).toHaveValue('Fictional player bio');
+    await expect(page.locator('[name=discoverable]')).not.toBeChecked();
+    const avatar = page.locator('[data-avatar]');
+    const png = await sharp({
+      create: { width: 48, height: 32, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    await avatar
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'fictional.png', mimeType: 'image/png', buffer: png });
+    await expect(avatar.locator('canvas')).toBeVisible();
+    await avatar.locator('[name=zoom]').focus();
+    await page.keyboard.press('ArrowRight');
+    await avatar
+      .getByRole('button', {
+        name: language === 'fr' ? 'Enregistrer l’avatar' : 'Save avatar',
+        exact: true,
+      })
+      .click();
+    await expect(avatar.locator('[data-avatar-feedback]')).toHaveAttribute('data-state', 'success');
+    await page.reload();
+    await expect(avatar.locator('[data-avatar-current]')).toHaveAttribute('src', /api\/avatar/);
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
+    page.once('dialog', (dialog) => dialog.accept());
+    await avatar.locator('[data-avatar-delete]').click();
+    await expect(avatar.locator('[data-avatar-current]')).toHaveAttribute(
+      'src',
+      '/images/avatar-default.svg',
+    );
     await page.goto(`/${language}/account/security/`);
     await page.locator('[data-kind=enable-mfa] [name=password]').fill(password);
     await page.locator('[data-kind=enable-mfa] button').click();

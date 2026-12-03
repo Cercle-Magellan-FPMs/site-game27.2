@@ -1,4 +1,5 @@
 ---
+import ProfileAvatar from '../../../components/ProfileAvatar.astro';
 import Layout from '../../../layouts/Layout.astro';
 import { mailStatus } from '../../../server/notifications/transport';
 import { isLanguage, t } from '../../../lib/i18n';
@@ -262,69 +263,115 @@ const endpoint: Record<string, string> = {
         </div>
       )}
       {view === 'profile' && p && (
-        <form method="post" class="account-form" data-endpoint="/api/account/profile">
-          <label>
-            {labels.first}
-            <input
-              name="firstName"
-              required
-              maxlength="80"
-              value={p.user.firstName}
-              autocomplete="given-name"
-            />
-          </label>
-          <label>
-            {labels.last}
-            <input
-              name="lastName"
-              required
-              maxlength="80"
-              value={p.user.lastName}
-              autocomplete="family-name"
-            />
-          </label>
-          <label>
-            {t(lang, 'Pseudo principal', 'Main nickname')}
-            <input
-              name="nickname"
-              maxlength="80"
-              value={profile?.nickname || ''}
-              autocomplete="nickname"
-            />
-          </label>
-          <label>
-            {t(lang, 'Pseudo Discord', 'Discord nickname')}
-            <input name="discord" maxlength="80" value={profile?.discord || ''} />
-          </label>
-          <label>
-            {t(lang, 'Pays du téléphone', 'Phone country')}
-            <select name="phoneCountry">
-              {getCountries().map((c) => (
-                <option value={c} selected={c === (profile?.phoneCountry || 'BE')}>
-                  {new Intl.DisplayNames([lang], { type: 'region' }).of(c)} (+
-                  {getCountryCallingCode(c)})
+        <>
+          <ProfileAvatar lang={lang} userId={p.user.id} hasAvatar={!!profile?.avatarKey} />
+          <form method="post" class="account-form" data-endpoint="/api/account/profile">
+            <label>
+              {labels.first}
+              <input
+                name="firstName"
+                required
+                maxlength="80"
+                value={p.user.firstName}
+                autocomplete="given-name"
+              />
+            </label>
+            <label>
+              {labels.last}
+              <input
+                name="lastName"
+                required
+                maxlength="80"
+                value={p.user.lastName}
+                autocomplete="family-name"
+              />
+            </label>
+            <label>
+              {t(lang, 'Pseudo principal', 'Main nickname')}
+              <input
+                name="nickname"
+                maxlength="80"
+                value={profile?.nickname || ''}
+                autocomplete="nickname"
+              />
+            </label>
+            <label>
+              {t(
+                lang,
+                'Identifiant GAME (facultatif pendant la transition)',
+                'GAME username (optional during transition)',
+              )}
+              <input
+                name="username"
+                value={profile?.username || ''}
+                minlength="3"
+                maxlength="24"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                aria-describedby="username-help"
+              />
+            </label>
+            <p id="username-help" class="muted">
+              {t(
+                lang,
+                '3 à 24 lettres non accentuées, chiffres ou underscores. Commence et termine par une lettre ou un chiffre. Insensible à la casse ; les anciens identifiants restent réservés. Aucun identifiant n’est généré depuis votre email.',
+                '3–24 ASCII letters, digits or underscores. Start and end with a letter or digit. Case-insensitive; previous usernames stay reserved. No username is generated from your email.',
+              )}
+            </p>
+            <label>
+              {t(lang, 'Bio (facultative)', 'Bio (optional)')}
+              <textarea name="bio" maxlength="280">{profile?.bio || ''}</textarea>
+            </label>
+            <label>
+              <input type="checkbox" name="discoverable" checked={profile?.discoverable || false} />
+              {t(
+                lang,
+                'Autoriser la recherche partielle de mon pseudo et identifiant par les autres joueurs connectés',
+                'Allow signed-in players to find me by partial nickname and username',
+              )}
+            </label>
+            <p class="muted">
+              {t(
+                lang,
+                'Vos coordonnées et vos nom et prénom restent privés. La recherche communautaire sera disponible dans un prochain lot.',
+                'Your contact details and legal names remain private. Community search will be available in a following release.',
+              )}
+            </p>
+            <label>
+              {t(lang, 'Pseudo Discord', 'Discord nickname')}
+              <input name="discord" maxlength="80" value={profile?.discord || ''} />
+            </label>
+            <label>
+              {t(lang, 'Pays du téléphone', 'Phone country')}
+              <select name="phoneCountry">
+                {getCountries().map((c) => (
+                  <option value={c} selected={c === (profile?.phoneCountry || 'BE')}>
+                    {new Intl.DisplayNames([lang], { type: 'region' }).of(c)} (+
+                    {getCountryCallingCode(c)})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Téléphone (facultatif)', 'Phone (optional)')}
+              <input type="tel" name="phone" value={profile?.phone || ''} autocomplete="tel" />
+            </label>
+            <label>
+              {t(lang, 'Langue préférée', 'Preferred language')}
+              <select name="language">
+                <option value="fr" selected={p.user.language === 'fr'}>
+                  Français
                 </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t(lang, 'Téléphone (facultatif)', 'Phone (optional)')}
-            <input type="tel" name="phone" value={profile?.phone || ''} autocomplete="tel" />
-          </label>
-          <label>
-            {t(lang, 'Langue préférée', 'Preferred language')}
-            <select name="language">
-              <option value="fr" selected={p.user.language === 'fr'}>
-                Français
-              </option>
-              <option value="en" selected={p.user.language === 'en'}>
-                English
-              </option>
-            </select>
-          </label>
-          <button class="button">{labels.save}</button>
-          <p role="status" data-feedback></p>
-        </form>
+                <option value="en" selected={p.user.language === 'en'}>
+                  English
+                </option>
+              </select>
+            </label>
+            <button class="button">{labels.save}</button>
+            <p role="status" data-feedback></p>
+          </form>
+        </>
       )}
       {view === 'security' && p && (
         <>

@@ -1,0 +1,2 @@
+ALTER TABLE "profile" ADD COLUMN "avatar_key" text;--> statement-breakpoint
+ALTER TABLE "profile" ADD CONSTRAINT "profile_avatar_key" CHECK ("profile"."avatar_key" is null or "profile"."avatar_key" ~ '^[0-9a-f-]{36}[.]webp$');

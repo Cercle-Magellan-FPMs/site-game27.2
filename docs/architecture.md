@@ -1,4 +1,4 @@
-# Architecture — phase 3
+# Architecture de la plateforme
 
 Monolithe modulaire Astro SSR / Node 26, TypeScript, Tailwind, PostgreSQL 18, Drizzle et Better Auth. Le design system et les comptes FR/EN restent ceux des phases précédentes. React n’est pas nécessaire pour ces formulaires ; le client TypeScript utilise des composants DOM réutilisables.
 
@@ -34,3 +34,7 @@ Migrations opérateur séparées, jamais au démarrage web ; comptes runtime/mig
 ## Phase 5 — registre financier et accueil
 
 `src/server/finance` sépare modèle/validation, services de registre, lecture/statistiques, billetterie et interface de futur prestataire. Le verrou PostgreSQL d’édition existant couvre inscriptions, CMS et finances ; reconcileEdition met à jour les obligations dans la transaction de participation, sans appel SMTP/bancaire. Prix généraux et propositions tournoi restent dans le CMS ; PaymentConfiguration ne contient que modalités, coordonnées organisationnelles et activations. Les commandes, transactions, billets et présences sont indépendants. L’outbox existante reçoit les notifications, worker toujours désactivé à la livraison. ZXing local côté navigateur ; aucune nouvelle infrastructure.
+
+## Identité communautaire
+
+lib/username.ts centralise la normalisation pure ; services/profile.ts applique les réservations sous verrous PostgreSQL. services/avatar.ts gère le recadrage sûr et la propriété des fichiers personnels sur le stockage existant ; pages/api/avatar.ts contrôle session, origine, taille des requêtes et rate limiting. ProfileAvatar.astro et scripts/avatar.ts proposent un aperçu local sans URL externe. L’UUID Better Auth demeure l’identité relationnelle. Voir community-identity.md ; recherche et Discord restent des lots distincts.

@@ -6,14 +6,14 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | -------- | -------- | ----------------------------------------------------------------------------------------------------- | ------------------------ | ------------ |
 | BASE-01  | P0       | Inventorier code, workspace, docs, CI, Dokploy et écarts phases 1–5 ; vérifier production auto deploy | Accès dev                | VERIFIED     |
 | BASE-02  | P0       | Recette non-régression auth, CMS, inscriptions, finance, billets, accueil et permissions              | BASE-01                  | VERIFIED     |
-| UX-01    | P0       | Navigation sticky, responsive et contexte édition                                                     | BASE-01                  | VERIFIED     |
+| UX-01    | P0       | Navigation sticky, responsive et contexte édition                                                     | BASE-01                  | DEPLOYED     |
 | UX-02    | P0       | Feedback intégré, loaders, erreurs, sauvegarde, formulaires et composants                             | BASE-01                  | IN_PROGRESS  |
-| ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | TODO         |
-| ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | TODO         |
+| ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | VERIFIED     |
+| ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | VERIFIED     |
 | ID-03    | P1       | Recherche, invitations par username et identité cohérente                                             | ID-01, ID-02             | TODO         |
-| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | TODO         |
+| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | VERIFIED     |
 | USER-02  | P1       | Étude Better Auth et vrais comptes sans email, récupération et MFA                                    | BASE-01, ID-01           | TODO         |
-| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | TODO         |
+| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | VERIFIED     |
 | OAUTH-02 | P1       | Sources pseudo/avatar, cache, synchro, panel et erreurs                                               | OAUTH-01, ID-02          | TODO         |
 | OAUTH-03 | P2       | Recette OAuth réelle avec application dev                                                             | OAUTH-01–02, EXT-01      | TODO         |
 | MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | TODO         |
@@ -76,4 +76,4 @@ Les états ci-dessous reflètent les ressources non confirmées, pas une vérifi
 
 BASE-01 : main propre et synchronisé sur cb15099 avant travaux ; dev réellement sur 5652ebf, API valide, application existante identifiée, dix services à 1/1. Auto Deploy désactivé pour ce dépôt. Aucun autre projet modifié.
 
-UX-01 : en vérification locale (sticky, contexte et fil d’Ariane, liens actifs imbriqués, clavier/mobile et cibles sous l’en-tête). UX-02 reste IN_PROGRESS : composant de feedback et garde des brouillons/profils livrés dans ce lot ; harmonisation des autres contrôleurs et formulaires à poursuivre. Aucun de ces changements n’est encore déclaré déployé. Preuves détaillées dans progress.md.
+UX-01 : déployé et vérifié sur 1771d11 (sticky, contexte et fil d’Ariane, liens actifs imbriqués, clavier/mobile et cibles sous l’en-tête). UX-02 reste IN_PROGRESS : composant de feedback et garde des brouillons/profils livrés dans ce lot ; harmonisation des autres contrôleurs et formulaires à poursuivre. Le sous-lot profil/CMS de UX-02 est déployé ; la tâche complète reste ouverte. Preuves détaillées dans progress.md.

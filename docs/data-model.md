@@ -1,6 +1,6 @@
-# Modèle implémenté — phases 2 et 3
+# Modèle de données de la plateforme
 
-22 tables PostgreSQL typées avec Drizzle, migrations versionnées dans `db/migrations`.
+Les tables du socle et leurs extensions sont typées avec Drizzle ; migrations versionnées dans `db/migrations`. Le lot identité porte le schéma à 44 tables après application des migrations 0014/0015. Voir progress.md pour la version déployée.
 
 | Table             | Usage                                                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -62,3 +62,7 @@ Les FK composées lient édition/tournoi/équipe/inscription/version. Les trigge
 43 tables après 0009–0013. PaymentConfiguration par édition, FinancialOrder unique(compte,édition) et référence stable, OrderItem figé par source, TournamentPriceSnapshot unique par inscription acceptée, PaymentTransaction avec idempotence/référence de reçu et compensation, PaymentAllocation multi-commandes même édition/devise, FinancialAdjustment signé append-only, Refund avec cycle d’approbation/exécution, Ticket unique(compte,édition) avec token haché/chiffré et génération, CheckInEvent append-only.
 
 Montants integer en centimes, sommes calculées en entier sûr ; jamais de float monétaire. FK composées pour édition/commande/tournoi/inscription, unicités et contrôles différés sur allocations/remboursements. Les transactions validées ne sont pas modifiables ; les corrections sont compensatoires. Un litige/revue financière est séparé du statut dérivé. Aucun credential bancaire, carte ou IBAN de participant. Les prix et secrets/configurations bancaires ne sont pas recopiés par duplication d’édition.
+
+## Identité communautaire (migrations 0014–0015)
+
+44 tables au total après ce lot (les 43 du socle et username_claim). profile ajoute username canonique unique nullable, bio facultative bornée, discoverable false par défaut et avatar_key nullable. username_claim réserve les noms par propriétaire UUID et conserve les réservations sans référence au compte supprimé. Aucun pseudo existant ni relation métier n’est remplacé. Voir community-identity.md pour les transactions et limites de confidentialité. État de déploiement et preuves dans progress.md.

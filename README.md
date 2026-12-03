@@ -72,3 +72,7 @@ Les emails événementiels utilisent une outbox PostgreSQL et Gmail existant. `N
 L’espace `/{lang}/account/finance/` présente les paiements/reçus privés et le billet individuel. Le panel `/{lang}/admin/operations/{finance|checkin|statistics}/` dispose de permissions scoped distinctes pour trésorerie et accueil, MFA et réauthentification. Aucun encaissement bancaire automatique ni prestataire externe.
 
 `PAYMENTS_ENABLED`, `TICKETING_ENABLED`, `CHECK_IN_ENABLED` restent false, en plus des trois verrous phase 4 ; chaque édition nécessite aussi une activation explicite. Le tarif général reste dans le CMS, les paramètres de tournoi doivent être approuvés par le comité, les coordonnées bancaires doivent être validées. Lire [paiements](docs/payments.md), [registre financier](docs/finance.md), [billets](docs/ticketing.md), [accueil](docs/check-in.md) et [rapport](docs/phase-5-report.md). Les reçus ne sont pas des factures fiscales. La recette caméra physique et la sauvegarde indépendante restent à réaliser avant ouverture.
+
+## Identité communautaire
+
+Le lot initial ajoute username choisi, historique de réservation, bio/découvrabilité volontaires et avatar personnel recadré ; il préserve les UUID, pseudos et comptes existants. Voir [community-identity.md](docs/community-identity.md) pour usage, sécurité, migrations et recette, et [progress.md](docs/progress.md) pour la version réellement déployée. Recherche/invitations visuelles et sources Discord restent des lots distincts. Aucune activation des opérations événementielles.

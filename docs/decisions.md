@@ -47,3 +47,9 @@ Voir docs/open-questions.md et EXT-01 à EXT-09 de backlog.md : modalités des c
 L’en-tête existant reste le point de navigation unique : position sticky, mesure locale de sa hauteur pour le focus et les ancres, fermeture mobile par Échap et clic extérieur. Le fil d’Ariane utilise les routes localisées et les titres lisibles, sans exposer de référence UUID comme identité humaine.
 
 Le module client partagé form-feedback conserve uniquement un instantané de comparaison en mémoire. Aucun cache de saisie personnelle en localStorage/sessionStorage. Les profils et brouillons CMS signalent les modifications non sauvegardées ; une erreur conserve les valeurs et permet un réessai explicite. La version serveur/révision reste l’autorité pour les conflits ; aucune fusion ou réécriture automatique. Les symboles, textes et annonces accessibles complètent les couleurs ; animation désactivée en préférence de mouvement réduit.
+
+## T-12 — 3 décembre 2026 — identité locale sans migration forcée
+
+Username GAME facultatif pendant la transition, canonique ASCII 3–24 avec normalisation NFKC/casse. Réservations conservées par compte pour empêcher l’usurpation lors d’un changement ; aucune dérivation depuis l’email ou les noms administratifs. Les pseudos restent non uniques. Découvrabilité volontaire, fermée par défaut ; recherche livrée séparément.
+
+Avatar personnel distinct de la médiathèque CMS, fichiers sur le volume existant et référence dans profile. JPEG/PNG/WebP stricts, recadrage serveur carré 256 pixels, aucune conservation de l’original ni de ses métadonnées, aucune URL distante acceptée. La lecture exige un compte vérifié connecté et ne renvoie aucune coordonnée. Ces valeurs locales seront conservées lors de l’ajout ultérieur de sources Discord facultatives.

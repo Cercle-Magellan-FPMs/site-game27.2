@@ -1293,3 +1293,29 @@ button[aria-busy='true']::before {
     animation: none;
   }
 }
+
+.avatar-editor {
+  margin-bottom: 2rem;
+}
+.avatar-editor img,
+.avatar-editor canvas {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  object-fit: cover;
+}
+.avatar-editor canvas {
+  max-width: 100%;
+}
+.avatar-editor form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.avatar-editor label {
+  display: grid;
+  gap: 0.5rem;
+}
+.avatar-editor input {
+  max-width: 100%;
+  min-width: 0;
+}
