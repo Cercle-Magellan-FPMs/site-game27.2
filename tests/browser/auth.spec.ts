@@ -1,3 +1,4 @@
+import { baseRoles, resourceIds } from '../../src/server/db/resource-ids';
 import sharp from 'sharp';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
@@ -10,11 +11,12 @@ for (const language of ['fr', 'en'])
   test(`${language}: register, verify, profile, MFA, session and admin UI`, async ({
     page,
     request,
-  }) => {
+  }, testInfo) => {
     test.skip(
       !process.env.TEST_DATABASE_URL,
       'Backend browser suite requires its isolated PostgreSQL fixture',
     );
+    test.setTimeout(90000); // Includes the complete native account and administrative-record lifecycle.
     const email = 'browser-' + randomUUID() + '@example.invalid';
     await page.goto(`/${language}/account/signup/`);
     expect(
@@ -149,9 +151,160 @@ for (const language of ['fr', 'en'])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await page.locator('[data-admin-search] [name=q]').fill(email);
-    await page.locator('[data-admin-search] button').click();
-    await expect(page.locator('[data-users]')).toContainText(email);
+    await page.goto(`/${language}/admin/users/`);
+    await page.locator('[data-user-filter] [name=q]').fill(email);
+    await page.locator('[data-user-filter] button').click();
+    await expect(page.locator('[data-user-feedback]')).toHaveAttribute('data-state', 'success');
+    await expect(page.locator('[data-user-rows] tr')).toHaveCount(1);
+    await expect(page.locator('[data-user-rows]')).toContainText(email);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath('users-directory.png'), fullPage: true });
+    await page.locator('[data-user-rows]').getByRole('link').click();
+    await expect(page.locator('[data-user-record]')).toBeVisible();
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
+    const managedEmail = 'managed-' + randomUUID() + '@example.invalid',
+      managedUsername = 'managed_' + randomUUID().replaceAll('-', '').slice(0, 10);
+    expect(
+      (
+        await request.post(base + '/api/auth/sign-up/email', {
+          headers: { origin: base },
+          data: {
+            email: managedEmail,
+            password,
+            confirmPassword: password,
+            name: 'Managed Fixture',
+            firstName: 'Managed',
+            lastName: 'Fixture',
+            language,
+          },
+        })
+      ).status(),
+    ).toBe(200);
+    const managedMail = (await (await request.get('http://127.0.0.1:18026/messages')).json()).find(
+      (mail: any) => mail.to.includes(managedEmail),
+    );
+    const managedToken = new URLSearchParams(
+      new URL(managedMail.text.match(/http[^\s]+/)[0]).hash.slice(1),
+    ).get('token');
+    expect(
+      (
+        await request.post(base + '/api/auth/confirm-email', {
+          headers: { origin: base },
+          data: { token: managedToken },
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await request.post(base + '/api/auth/sign-in/email', {
+          headers: { origin: base },
+          data: { email: managedEmail, password },
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await request.post(base + '/api/account/profile', {
+          headers: { origin: base },
+          data: {
+            firstName: 'Managed',
+            lastName: 'Fixture',
+            nickname: 'Managed Fixture',
+            username: managedUsername,
+            language,
+          },
+        })
+      ).status(),
+    ).toBe(200);
+    await page.goto(`/${language}/admin/users/`);
+    await page.locator('[data-user-filter] [name=q]').fill(managedEmail);
+    await page.locator('[data-user-filter] button').click();
+    await expect(page.locator('[data-user-rows] tr')).toHaveCount(1);
+    await page.locator('[data-user-rows]').getByRole('link').click();
+    const record = page.locator('[data-user-record]');
+    await expect(record).toContainText(managedEmail);
+    const profileEditor = record.locator('[data-record-profile]');
+    await profileEditor.locator('xpath=..').locator('summary').click();
+    await profileEditor.locator('[name=firstName]').fill('ManagedUpdated');
+    page.once('dialog', (dialog) => dialog.accept());
+    await profileEditor
+      .getByRole('button', {
+        name: language === 'fr' ? 'Enregistrer le profil' : 'Save profile',
+        exact: true,
+      })
+      .click();
+    await expect(record).toContainText('ManagedUpdated');
+    const roles = record.locator('[data-record-role]');
+    await expect(roles.locator(`option[value="${baseRoles.comitee}"]`)).toHaveText(
+      language === 'fr' ? 'Comité' : 'Committee',
+    );
+    await roles.locator('[name=roleId]').selectOption(baseRoles.comitee);
+    await roles.locator('[data-role-edition]').selectOption(resourceIds['edition-game-27']);
+    page.once('dialog', (dialog) => dialog.accept());
+    await roles.locator('button').click();
+    const assignment = record
+      .locator('#roles > ul > li')
+      .filter({ hasText: language === 'fr' ? 'Comité' : 'Committee' });
+    await expect(assignment).toHaveCount(1);
+    page.once('dialog', (dialog) => dialog.accept());
+    await assignment
+      .getByRole('button', { name: language === 'fr' ? 'Retirer' : 'Remove', exact: true })
+      .click();
+    await expect(assignment).toHaveCount(0);
+    page.once('dialog', (dialog) => dialog.accept());
+    await record.locator('[data-record-reset]').click();
+    await expect
+      .poll(async () => {
+        const items = await (await request.get('http://127.0.0.1:18026/messages')).json();
+        return items.some(
+          (mail: any) => mail.to.includes(managedEmail) && mail.text.includes('/account/reset/'),
+        );
+      })
+      .toBe(true);
+    page.once('dialog', (dialog) => dialog.accept());
+    await record.locator('[data-record-action="revoke-sessions"]').click();
+    await expect
+      .poll(async () => (await request.get(base + '/api/account/state')).status())
+      .toBe(401);
+    page.once('dialog', (dialog) => dialog.accept());
+    await record.locator('[data-record-action="disable"]').click();
+    await expect(record.locator('[data-record-action="enable"]')).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await record.locator('[data-record-action="enable"]').click();
+    await expect(record.locator('[data-record-action="disable"]')).toBeVisible();
+    expect(
+      (
+        await request.post(base + '/api/auth/sign-in/email', {
+          headers: { origin: base },
+          data: { email: managedEmail, password },
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
+    const scopedRecord = new URL(page.url());
+    scopedRecord.searchParams.set('editionId', resourceIds['edition-game-27']);
+    scopedRecord.searchParams.set('intent', 'assignment');
+    await page.goto(scopedRecord.toString());
+    await page.locator('[data-language]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language === 'fr' ? 'en' : 'fr');
+    expect(new URL(page.url()).searchParams.get('editionId')).toBe(resourceIds['edition-game-27']);
+    expect(new URL(page.url()).searchParams.get('intent')).toBe('assignment');
+    await expect(page.locator('[data-user-record]')).toBeVisible();
+    await page.locator('[data-language]').click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath('user-record.png'), fullPage: true });
     await page.goto(`/${language}/admin/mail/`);
     await expect(page.locator('[name=accountEmail]')).toBeVisible();
     await expect(page.locator('[name=appPassword]')).toHaveValue('');

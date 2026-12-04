@@ -1,0 +1,247 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { roleLabel as readableRole } from '../../../../lib/roles-i18n';
+import { isLanguage, t } from '../../../../lib/i18n';
+import { effectivePermissions } from '../../../../server/services/permissions';
+import { queryUsers } from '../../../../server/services/user-directory';
+import { AccessError } from '../../../../server/auth/context';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const actor = Astro.locals.principal!,
+  rights = await effectivePermissions(actor.user.id);
+const global = rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
+const requested =
+  Astro.url.searchParams.get('editionId') ||
+  (!global ? Astro.cookies.get('game-admin-edition')?.value : undefined);
+const editionId =
+  requested ||
+  (!global
+    ? rights.find((r) => r.permission === 'users.read' && r.scope === 'edition')?.editionId
+    : undefined) ||
+  undefined;
+let data: Awaited<ReturnType<typeof queryUsers>> | undefined;
+let error = '';
+try {
+  data = await queryUsers(actor, { editionId });
+} catch (e) {
+  Astro.response.status = e instanceof AccessError ? e.status : 503;
+  error = t(
+    lang,
+    'Annuaire indisponible ou accès refusé. Vérifiez votre MFA et le périmètre sélectionné.',
+    'Directory unavailable or access denied. Check MFA and the selected scope.',
+  );
+}
+const roleLabel = (r: NonNullable<typeof data>['roles'][number]) => {
+  const tournament = data?.tournaments.find((t) => t.id === r.tournamentId);
+  return tournament
+    ? `${t(lang, 'Responsable', 'Organiser')} · ${tournament.name} · ${tournament.editionName}`
+    : readableRole(lang, r.name);
+};
+---
+
+<Layout lang={lang} title={t(lang, 'Utilisateurs', 'Users')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / ADMIN</p>
+    <h1>{t(lang, 'Utilisateurs', 'Users')}</h1>
+    <p>
+      {t(
+        lang,
+        'Identités, filtres et accès aux fiches, dans votre périmètre.',
+        'Identities, filters and account records within your scope.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} platformView={global} permission="users.read" />
+    {error ? (
+      <>
+        <p class="notice">{error}</p>
+        <a class="text-link" href={`/${lang}/account/security/`}>
+          {t(lang, 'Sécurité et MFA', 'Security and MFA')}
+        </a>
+      </>
+    ) : (
+      data && (
+        <div data-user-directory data-edition-id={editionId || ''} data-seed={JSON.stringify(data)}>
+          <p class="notice">
+            {data.global
+              ? t(
+                  lang,
+                  'Vue plateforme : les coordonnées et informations de sécurité sont réservées à votre permission globale de gestion des comptes.',
+                  'Platform view: contact and security information require your global account-management permission.',
+                )
+              : t(
+                  lang,
+                  'Seuls les comptes liés à cette édition sont listés. Les coordonnées et noms administratifs restent masqués.',
+                  'Only accounts linked to this edition are listed. Contact details and legal names remain hidden.',
+                )}
+          </p>
+          {data.global && (
+            <a class="text-link" href={`/${lang}/admin/users/`}>
+              {t(lang, 'Tous les comptes de la plateforme', 'All platform accounts')}
+            </a>
+          )}
+          <form class="admin-form" data-user-filter>
+            <label>
+              {t(lang, 'Recherche', 'Search')}
+              <input
+                name="q"
+                type="search"
+                maxlength="100"
+                placeholder={
+                  data.global
+                    ? t(
+                        lang,
+                        'Pseudo, identifiant, nom ou email',
+                        'Nickname, username, name or email',
+                      )
+                    : t(lang, 'Pseudo ou identifiant', 'Nickname or username')
+                }
+              />
+            </label>
+            <label>
+              {t(lang, 'Tournoi', 'Tournament')}
+              <select name="tournamentId">
+                <option value="">{t(lang, 'Tous', 'All')}</option>
+                {data.tournaments.map((tournament) => (
+                  <option value={tournament.id}>
+                    {tournament.name} · {tournament.editionName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Rôle', 'Role')}
+              <select name="roleId">
+                <option value="">{t(lang, 'Tous', 'All')}</option>
+                {data.roles.map((role) => (
+                  <option value={role.id}>{roleLabel(role)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Statut du compte', 'Account status')}
+              <select name="status">
+                <option value="">{t(lang, 'Tous', 'All')}</option>
+                <option value="active">{t(lang, 'Actif', 'Active')}</option>
+                <option value="disabled">{t(lang, 'Désactivé', 'Disabled')}</option>
+                <option value="deletion-requested">
+                  {t(lang, 'Suppression demandée', 'Deletion requested')}
+                </option>
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Email vérifié', 'Email verified')}
+              <select name="verified">
+                <option value="">{t(lang, 'Tous', 'All')}</option>
+                <option value="true">{t(lang, 'Oui', 'Yes')}</option>
+                <option value="false">{t(lang, 'Non', 'No')}</option>
+              </select>
+            </label>
+            {data.global && (
+              <>
+                <label>
+                  MFA
+                  <select name="mfa">
+                    <option value="">{t(lang, 'Tous', 'All')}</option>
+                    <option value="true">{t(lang, 'Configurée', 'Configured')}</option>
+                    <option value="false">{t(lang, 'Non configurée', 'Not configured')}</option>
+                  </select>
+                </label>
+                <label>
+                  {t(lang, 'Méthode de connexion', 'Sign-in method')}
+                  <select name="accountType">
+                    <option value="">{t(lang, 'Toutes', 'All')}</option>
+                    <option value="email">
+                      {t(lang, 'Email et mot de passe', 'Email and password')}
+                    </option>
+                    <option value="discord">Discord</option>
+                    <option value="local" disabled>
+                      {t(
+                        lang,
+                        'Sans email : support natif indisponible',
+                        'Without email: native support unavailable',
+                      )}
+                    </option>
+                  </select>
+                </label>
+              </>
+            )}
+            <label>
+              {t(lang, 'Tri', 'Sort')}
+              <select name="sort">
+                <option value="created">{t(lang, 'Date de création', 'Creation date')}</option>
+                <option value="username">
+                  {t(lang, 'Identifiant / pseudo', 'Username / nickname')}
+                </option>
+                {data.global && (
+                  <option value="activity">
+                    {t(lang, 'Activité des sessions conservées', 'Activity of retained sessions')}
+                  </option>
+                )}
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Ordre', 'Order')}
+              <select name="direction">
+                <option value="desc">{t(lang, 'Décroissant', 'Descending')}</option>
+                <option value="asc">{t(lang, 'Croissant', 'Ascending')}</option>
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Comptes par page', 'Accounts per page')}
+              <select name="pageSize">
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <button class="button" type="submit">
+              {t(lang, 'Rechercher', 'Search')}
+            </button>
+          </form>
+          <p role="status" aria-live="polite" data-user-feedback></p>
+          <div
+            class="table-wrap"
+            role="region"
+            tabindex="0"
+            aria-label={t(lang, 'Résultats de l’annuaire', 'Directory results')}
+            data-user-results
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>{t(lang, 'Identité', 'Identity')}</th>
+                  <th>{t(lang, 'État', 'Status')}</th>
+                  <th>{t(lang, 'Création', 'Created')}</th>
+                  {data.global && <th>{t(lang, 'Activité conservée', 'Retained activity')}</th>}
+                  <th>{t(lang, 'Actions', 'Actions')}</th>
+                </tr>
+              </thead>
+              <tbody data-user-rows></tbody>
+            </table>
+          </div>
+          <div class="button-row">
+            <button class="button small outline" type="button" data-user-prev>
+              {t(lang, 'Précédent', 'Previous')}
+            </button>
+            <p data-user-pagination></p>
+            <button class="button small outline" type="button" data-user-next>
+              {t(lang, 'Suivant', 'Next')}
+            </button>
+          </div>
+          <p class="muted">
+            {t(
+              lang,
+              'Dates en Europe/Brussels. Une activité inconnue ne constitue pas une preuve d’inactivité. Les comptes sans email ne sont pas pris en charge par la version stable d’authentification.',
+              'Dates use Europe/Brussels. Unknown activity is not proof of inactivity. Accounts without email are not supported by the stable authentication version.',
+            )}
+          </p>
+        </div>
+      )
+    )}
+  </section>
+</Layout>
+<script>
+  import '../../../../scripts/user-directory';
+</script>

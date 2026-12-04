@@ -1,15 +1,31 @@
 ---
 import { accessible } from '../server/cms/service';
 import { t, type Language } from '../lib/i18n';
-const { lang } = Astro.props as { lang: Language };
+const {
+  lang,
+  platformView = false,
+  permission,
+} = Astro.props as { lang: Language; platformView?: boolean; permission?: string };
 let context: Awaited<ReturnType<typeof accessible>> | undefined;
 try {
   context = await accessible(Astro.locals.principal!);
 } catch {}
+const platformMode =
+  platformView &&
+  context?.rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
+const editions =
+  context?.editions.filter(
+    (e) =>
+      !permission ||
+      context?.rights.some(
+        (r) => r.permission === permission && (r.scope === 'platform' || r.editionId === e.id),
+      ),
+  ) || [];
 const requested =
-  Astro.url.searchParams.get('editionId') || Astro.cookies.get('game-admin-edition')?.value;
+  Astro.url.searchParams.get('editionId') ||
+  (!platformMode ? Astro.cookies.get('game-admin-edition')?.value : undefined);
 const selected =
-  context?.editions.find((e) => e.id === requested)?.id || context?.editions[0]?.id || '';
+  editions.find((e) => e.id === requested)?.id || (platformMode ? '' : editions[0]?.id || '');
 const has = (permission: string) =>
   context?.rights.some(
     (r) => r.permission === permission && (r.scope === 'platform' || r.editionId === selected),
@@ -38,7 +54,7 @@ const links = [
     t(lang, 'Annonces et résultats', 'Announcements and results'),
     'content.manage',
   ],
-  ['#users', t(lang, 'Utilisateurs', 'Users'), 'roles.manage'],
+  ['users/', t(lang, 'Utilisateurs', 'Users'), 'users.read'],
   ['#permissions', t(lang, 'Permissions', 'Permissions'), 'roles.manage'],
   ['#audit', t(lang, 'Journal d’audit', 'Audit log'), 'admin.read'],
   [
@@ -66,10 +82,18 @@ const links = [
 {context && (
   <aside class="admin-navigation">
     <form method="get" class="admin-form">
+      {Astro.url.searchParams.get('intent') === 'assignment' && (
+        <input type="hidden" name="intent" value="assignment" />
+      )}
       <label>
         {t(lang, 'Édition administrée', 'Selected edition')}
         <select name="editionId">
-          {context.editions.map((e) => (
+          {platformMode && (
+            <option value="" selected={!selected}>
+              {t(lang, 'Plateforme — toutes les éditions', 'Platform — all editions')}
+            </option>
+          )}
+          {editions.map((e) => (
             <option value={e.id} selected={e.id === selected}>
               {e.name}
             </option>
@@ -86,6 +110,16 @@ const links = [
           .map(([route, label]) => (
             <a
               href={`/${lang}/admin/${route.startsWith('#') ? '' : route}?editionId=${selected}${route.startsWith('#') ? route : ''}`}
+              aria-current={
+                !route.startsWith('#') &&
+                (route
+                  ? Astro.url.pathname.startsWith(`/${lang}/admin/${route}`)
+                  : Astro.url.pathname === `/${lang}/admin/`)
+                  ? Astro.url.pathname === `/${lang}/admin/${route}`
+                    ? 'page'
+                    : 'location'
+                  : undefined
+              }
             >
               {label}
             </a>

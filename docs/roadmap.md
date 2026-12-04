@@ -122,3 +122,7 @@ Lot suivant en recette : recherche authentifiée à consentement explicite pour 
 ID-03 est déployé et vérifié sur 0e80b21 ; la consolidation QA-04 du panel élimine l’élargissement de users.read par un rôle sans rapport dans une autre édition. Tests de régression services/HTTP et requêtes filtrées réussis, publication en cours avant poursuite de USER-01.
 
 USER-02 reste BLOCKED sur le support stable Better Auth de comptes réellement sans email (EXT-10), confirmé par documentation officielle, code 1.7.29 et registre npm. Aucun email fictif ni authentification parallèle. Voir local-accounts-study.md ; poursuivre les fonctionnalités indépendantes, sans considérer cette étude comme une implémentation.
+
+## Consolidation du 4 décembre 2026
+
+QA-04 déployé : isolation du panel par permission explicite et édition sélectionnée. USER-01 : annuaire et fiche privés vérifiés, guide [users.md](users.md) ; CI et déploiement suivis dans progress.md. Comptes sans email bloqués par le contrat Better Auth stable ; OAuth/LFT restent à implémenter, aucun ancien marquage de backlog ne vaut preuve.

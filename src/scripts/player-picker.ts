@@ -3,6 +3,7 @@ import { text, messages, genericError } from './account';
 import { setFeedback } from './form-feedback';
 export function playerPicker(
   choose: (player: PlayerIdentity & { id: string }) => Promise<unknown>,
+  options: { actionLabel?: string; selectedMessage?: string; confirm?: boolean } = {},
 ) {
   const form = document.createElement('form');
   form.className = 'player-picker';
@@ -74,11 +75,16 @@ export function playerPicker(
         );
         invite.type = 'button';
         invite.className = 'button small outline';
-        invite.textContent = text('Inviter', 'Invite');
-        invite.setAttribute('aria-label', text('Inviter ', 'Invite ') + name.textContent);
+        invite.textContent = options.actionLabel || text('Inviter', 'Invite');
+        invite.setAttribute(
+          'aria-label',
+          (options.actionLabel ? options.actionLabel + ' ' : text('Inviter ', 'Invite ')) +
+            name.textContent,
+        );
         invite.addEventListener('click', () => {
           void perform(async () => {
             if (
+              options.confirm !== false &&
               !confirm(
                 text('Inviter ce joueur : ', 'Invite this player: ') + name.textContent + ' ?',
               )
@@ -88,10 +94,11 @@ export function playerPicker(
             setFeedback(
               status,
               'success',
-              text(
-                'Demande enregistrée. Le joueur doit accepter son invitation.',
-                'Request recorded. The player must accept the invitation.',
-              ),
+              options.selectedMessage ||
+                text(
+                  'Demande enregistrée. Le joueur doit accepter son invitation.',
+                  'Request recorded. The player must accept the invitation.',
+                ),
             );
           });
         });

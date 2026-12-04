@@ -31,7 +31,12 @@ const description =
 const image = Astro.props.image || featured?.poster || '/images/game-favicon.svg';
 const copy = ui[lang];
 const other = lang === 'fr' ? 'en' : 'fr';
-const alternate = Astro.url.pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${other}`);
+const alternateQuery = new URLSearchParams(Astro.url.search);
+// Keep resource context across languages, never copy authentication material into links.
+for (const key of ['token', 'code', 'state', 'secret', 'password']) alternateQuery.delete(key);
+const alternate =
+  Astro.url.pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${other}`) +
+  (alternateQuery.size ? '?' + alternateQuery.toString() : '');
 const nav = [
   ['', copy.home],
   ['tournois/', copy.tournaments],

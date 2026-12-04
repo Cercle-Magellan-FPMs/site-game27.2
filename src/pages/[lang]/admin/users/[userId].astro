@@ -1,0 +1,622 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { roleLabel } from '../../../../lib/roles-i18n';
+import { isLanguage, t } from '../../../../lib/i18n';
+import { playerLabel } from '../../../../lib/player-identity';
+import { participationLabel } from '../../../../lib/participation-i18n';
+import { financeLabel } from '../../../../lib/finance-i18n';
+import { userRecord } from '../../../../server/services/user-record';
+import { effectivePermissions } from '../../../../server/services/permissions';
+import { AccessError } from '../../../../server/auth/context';
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const actor = Astro.locals.principal!,
+  rights = await effectivePermissions(actor.user.id);
+const global = rights.some((r) => r.scope === 'platform' && r.permission === 'users.manage');
+const requested =
+  Astro.url.searchParams.get('editionId') ||
+  (!global ? Astro.cookies.get('game-admin-edition')?.value : undefined);
+const editionId =
+  requested ||
+  (!global
+    ? rights.find((r) => r.permission === 'users.read' && r.scope === 'edition')?.editionId
+    : undefined) ||
+  undefined;
+const tournamentId = Astro.url.searchParams.get('tournamentId') || undefined;
+let data: Awaited<ReturnType<typeof userRecord>> | undefined,
+  error = '';
+try {
+  data = await userRecord(actor, {
+    userId: Astro.params.userId,
+    ...(Astro.url.searchParams.get('intent')
+      ? { intent: Astro.url.searchParams.get('intent') }
+      : {}),
+    ...(editionId ? { editionId } : {}),
+    ...(tournamentId ? { tournamentId } : {}),
+  });
+} catch (e) {
+  Astro.response.status = e instanceof AccessError ? e.status : 503;
+  error = t(
+    lang,
+    'Fiche indisponible ou accès refusé. Vérifiez la MFA et le périmètre sélectionné.',
+    'Record unavailable or access denied. Check MFA and the selected scope.',
+  );
+}
+const date = (v: Date | null | undefined) =>
+  v
+    ? new Intl.DateTimeFormat(lang, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Europe/Brussels',
+      }).format(v)
+    : t(lang, 'Non renseigné', 'Not provided');
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat(lang, { style: 'currency', currency }).format(cents / 100);
+const title = data ? playerLabel(data.identity, lang) : t(lang, 'Fiche utilisateur', 'User record');
+const p = data?.privateProfile;
+const empty = t(lang, 'Aucun élément dans ce périmètre.', 'No items in this scope.');
+const sections = data
+  ? ([
+      ['profile', t(lang, 'Profil', 'Profile'), true],
+      ['roles', t(lang, 'Rôles et permissions', 'Roles and permissions'), data.capabilities.roles],
+      [
+        'participation',
+        t(lang, 'Inscriptions et équipes', 'Entries and teams'),
+        data.capabilities.registrations || data.capabilities.entries,
+      ],
+      ['finance', t(lang, 'Finances', 'Finance'), data.capabilities.finance],
+      [
+        'tickets',
+        t(lang, 'Billets et présence', 'Tickets and attendance'),
+        data.capabilities.tickets,
+      ],
+      [
+        'security',
+        t(lang, 'Sécurité et sessions', 'Security and sessions'),
+        data.capabilities.security,
+      ],
+      ['history', t(lang, 'Historique', 'History'), data.capabilities.audit],
+    ] as const)
+  : [];
+---
+
+<Layout lang={lang} title={title}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / ADMIN</p>
+    <h1>{title}</h1>
+    <p>
+      {t(
+        lang,
+        'Fiche centralisée : chaque rubrique conserve son propre contrôle d’accès.',
+        'Central record: each section retains its own access control.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} platformView={global} permission="users.read" />
+    <a
+      class="text-link"
+      href={`/${lang}/admin/users/${editionId ? '?editionId=' + encodeURIComponent(editionId) : ''}`}
+    >
+      {t(lang, 'Retour à l’annuaire', 'Back to directory')}
+    </a>
+    {error ? (
+      <>
+        <p class="notice">{error}</p>
+        <a class="text-link" href={`/${lang}/account/security/`}>
+          {t(lang, 'Sécurité et MFA', 'Security and MFA')}
+        </a>
+      </>
+    ) : (
+      data && (
+        <div data-user-record data-user-id={data.identity.id}>
+          <nav class="demo-tabs" aria-label={t(lang, 'Rubriques de la fiche', 'Record sections')}>
+            {sections
+              .filter((s) => s[2])
+              .map((s) => (
+                <a href={'#' + s[0]}>{s[1]}</a>
+              ))}
+          </nav>
+          <p data-record-feedback role="status" aria-live="polite"></p>
+          {data.assignmentOnly && (
+            <p class="notice">
+              {t(
+                lang,
+                'Compte extérieur à cette édition : identité publique et attribution de rôles uniquement.',
+                'Account outside this edition: public identity and role assignment only.',
+              )}
+            </p>
+          )}
+          <section id="profile" class="info-card">
+            <h2>{t(lang, 'Profil', 'Profile')}</h2>
+            <img
+              class="record-avatar"
+              src={data.identity.avatar}
+              width="128"
+              height="128"
+              alt={t(lang, 'Avatar du compte', 'Account avatar')}
+            />
+            <p>
+              {data.identity.username
+                ? '@' + data.identity.username
+                : t(lang, 'Identifiant GAME non choisi', 'GAME username not chosen')}
+            </p>
+            <p>{data.identity.bio || t(lang, 'Aucune bio.', 'No bio.')}</p>
+            <p>
+              {t(lang, 'Langue', 'Language')} :{' '}
+              {data.identity.language === 'en' ? 'English' : 'Français'}
+            </p>
+            {!p && (
+              <p class="muted">
+                {t(
+                  lang,
+                  'Les coordonnées et informations de sécurité de ce compte ne sont pas incluses dans votre permission.',
+                  'Contact and security details are not included in your permission.',
+                )}
+              </p>
+            )}
+            {p && (
+              <>
+                <dl>
+                  <dt>{t(lang, 'Nom administratif', 'Legal name')}</dt>
+                  <dd>
+                    {p.firstName} {p.lastName}
+                  </dd>
+                  <dt>Email</dt>
+                  <dd>
+                    {p.email} ·{' '}
+                    {p.emailVerified
+                      ? t(lang, 'vérifié', 'verified')
+                      : t(lang, 'à vérifier', 'unverified')}
+                  </dd>
+                  <dt>{t(lang, 'Téléphone', 'Phone')}</dt>
+                  <dd>{p.phone || t(lang, 'Non renseigné', 'Not provided')}</dd>
+                  <dt>{t(lang, 'Création', 'Created')}</dt>
+                  <dd>{date(p.createdAt)}</dd>
+                  <dt>{t(lang, 'État', 'Status')}</dt>
+                  <dd>
+                    {p.disabledAt ? t(lang, 'Désactivé', 'Disabled') : t(lang, 'Actif', 'Active')}
+                    {p.deletionRequestedAt
+                      ? ' · ' + t(lang, 'Suppression demandée', 'Deletion requested')
+                      : ''}
+                  </dd>
+                </dl>
+                <details>
+                  <summary>
+                    {t(
+                      lang,
+                      'Modifier le profil — gestion globale et réauthentification requises',
+                      'Edit profile — global management and reauthentication required',
+                    )}
+                  </summary>
+                  <form class="admin-form" data-record-profile>
+                    <label>
+                      {t(lang, 'Prénom', 'First name')}
+                      <input name="firstName" value={p.firstName} required maxlength="80" />
+                    </label>
+                    <label>
+                      {t(lang, 'Nom', 'Last name')}
+                      <input name="lastName" value={p.lastName} required maxlength="80" />
+                    </label>
+                    <label>
+                      {t(lang, 'Pseudo', 'Nickname')}
+                      <input name="nickname" value={data.identity.nickname || ''} maxlength="80" />
+                    </label>
+                    <label>
+                      {t(lang, 'Identifiant GAME', 'GAME username')}
+                      <input
+                        name="username"
+                        value={data.identity.username || ''}
+                        minlength="3"
+                        maxlength="24"
+                        autocapitalize="none"
+                        spellcheck="false"
+                      />
+                    </label>
+                    <label>
+                      {t(lang, 'Bio', 'Bio')}
+                      <textarea name="bio" maxlength="280">{data.identity.bio||''}</textarea>
+                    </label>
+                    <label>
+                      {t(lang, 'Pays du téléphone', 'Phone country')}
+                      <select name="phoneCountry">
+                        {getCountries().map((country) => (
+                          <option value={country} selected={country === p.phoneCountry}>
+                            {new Intl.DisplayNames([lang], { type: 'region' }).of(country)} (+
+                            {getCountryCallingCode(country)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t(lang, 'Téléphone facultatif', 'Optional phone')}
+                      <input type="tel" name="phone" value={p.phone || ''} />
+                    </label>
+                    <label>
+                      {t(
+                        lang,
+                        'Pseudo Discord saisi par le joueur',
+                        'Player-provided Discord nickname',
+                      )}
+                      <input name="discord" value={p.discord || ''} maxlength="80" />
+                    </label>
+                    <label>
+                      {t(lang, 'Langue', 'Language')}
+                      <select name="language">
+                        <option value="fr" selected={data.identity.language === 'fr'}>
+                          Français
+                        </option>
+                        <option value="en" selected={data.identity.language === 'en'}>
+                          English
+                        </option>
+                      </select>
+                    </label>
+                    <p class="muted">
+                      {t(
+                        lang,
+                        'Le propriétaire conserve le contrôle de son email vérifié, de son avatar et de son consentement aux recherches partielles. Aucun droit n’est attribué par ces champs.',
+                        'The owner retains control of verified email, avatar and partial-search consent. These fields grant no permissions.',
+                      )}
+                    </p>
+                    <div class="form-actions">
+                      <button class="button" type="submit">
+                        {t(lang, 'Enregistrer le profil', 'Save profile')}
+                      </button>
+                      <p data-save-status role="status"></p>
+                    </div>
+                  </form>
+                </details>
+              </>
+            )}
+          </section>
+          {data.capabilities.roles && (
+            <section id="roles" class="info-card">
+              <h2>{t(lang, 'Rôles et permissions', 'Roles and permissions')}</h2>
+              <p class="muted">
+                {t(
+                  lang,
+                  'Attributions dans le contexte sélectionné. Les noms de rôles ne remplacent jamais leur périmètre serveur.',
+                  'Assignments in the selected context. Role names never replace their server scope.',
+                )}
+              </p>
+              {!data.roles?.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.roles.map((role) => (
+                    <li>
+                      {roleLabel(lang, role.name)}
+                      {role.tournamentName ? ' · ' + role.tournamentName : ''}
+                      {role.editionName ? ' · ' + role.editionName : ''} ·{' '}
+                      {role.scope === 'platform'
+                        ? t(lang, 'Plateforme', 'Platform')
+                        : role.scope === 'edition'
+                          ? t(lang, 'Édition', 'Edition')
+                          : t(lang, 'Tournoi', 'Tournament')}
+                      {!data.isSelf &&
+                        role.name !== 'user' &&
+                        (data.global ||
+                          role.scope === 'tournament' ||
+                          ['treasurer', 'check-in'].includes(role.name)) && (
+                          <button
+                            class="button small outline"
+                            type="button"
+                            data-record-remove-role={role.id}
+                          >
+                            {t(lang, 'Retirer', 'Remove')}
+                          </button>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {data.roleOptionsHasMore && (
+                <p class="notice">
+                  {t(
+                    lang,
+                    'Plus de 500 rôles disponibles : sélectionnez une édition pour affiner les responsables.',
+                    'More than 500 roles are available: select an edition to narrow organisers.',
+                  )}
+                </p>
+              )}
+              <form
+                class="admin-form"
+                data-record-role
+                data-role-options={JSON.stringify(data.roleOptions)}
+              >
+                <label>
+                  {t(lang, 'Rôle à attribuer', 'Role to assign')}
+                  <select name="roleId" required>
+                    <option value="">{t(lang, 'Choisir un rôle', 'Choose a role')}</option>
+                    {data.roleOptions.map((role) => (
+                      <option value={role.id}>
+                        {role.tournamentName
+                          ? `${t(lang, 'Responsable', 'Organiser')} · ${role.tournamentName} · ${role.editionName}`
+                          : roleLabel(lang, role.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t(lang, 'Édition concernée', 'Target edition')}
+                  <select data-role-edition required>
+                    <option value="">{t(lang, 'Choisir une édition', 'Choose an edition')}</option>
+                    {data.editions.map((edition) => (
+                      <option value={edition.id} selected={edition.id === editionId}>
+                        {edition.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button class="button" type="submit">
+                  {t(lang, 'Attribuer après confirmation', 'Assign after confirmation')}
+                </button>
+              </form>
+              <details>
+                <summary>
+                  {t(
+                    lang,
+                    'Détails des permissions effectives dans ce périmètre',
+                    'Effective permission details in this scope',
+                  )}
+                </summary>
+                <ul>
+                  {[
+                    ...new Set((data.effective || []).map((r) => r.permission).filter(Boolean)),
+                  ].map((permission) => (
+                    <li>{permission}</li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          )}
+          {(data.capabilities.registrations || data.capabilities.entries) && (
+            <section id="participation" class="info-card">
+              <h2>{t(lang, 'Inscriptions et équipes', 'Entries and teams')}</h2>
+              {data.registrations && (
+                <>
+                  <h3>{t(lang, 'Inscriptions GAME', 'GAME registrations')}</h3>
+                  {!data.registrations.length ? (
+                    <p>{empty}</p>
+                  ) : (
+                    <ul>
+                      {data.registrations.map((r) => (
+                        <li>
+                          {r.editionName} · {participationLabel(lang, r.state)} ·{' '}
+                          {date(r.createdAt)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {data.entries && (
+                <>
+                  <h3>{t(lang, 'Tournois', 'Tournaments')}</h3>
+                  {!data.entries.length ? (
+                    <p>{empty}</p>
+                  ) : (
+                    <ul>
+                      {data.entries.map((r) => (
+                        <li>
+                          {r.tournamentName} · {participationLabel(lang, r.state)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {data.teams && (
+                <>
+                  <h3>{t(lang, 'Équipes', 'Teams')}</h3>
+                  {!data.teams.length ? (
+                    <p>{empty}</p>
+                  ) : (
+                    <ul>
+                      {data.teams.map((team) => (
+                        <li>
+                          {team.name} · {participationLabel(lang, team.state)}
+                          {team.captainUserId === data.identity.id
+                            ? ' · ' + t(lang, 'Capitaine', 'Captain')
+                            : ''}
+                          {team.leftAt ? ' · ' + t(lang, 'Ancien membre', 'Former member') : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  'Aperçu de 25 éléments maximum par liste. Les décisions et formulaires restent dans les rubriques Participants, Équipes et Tournois.',
+                  'Overview of up to 25 items per list. Decisions and forms remain in Participants, Teams and Tournament sections.',
+                )}
+              </p>
+            </section>
+          )}
+          {data.finances && (
+            <section id="finance" class="info-card">
+              <h2>{t(lang, 'Finances', 'Finance')}</h2>
+              {!data.finances.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.finances.map((f) => (
+                    <li>
+                      {f.editionName} · {financeLabel(lang, f.state)} ·{' '}
+                      {t(lang, 'Solde', 'Balance')} :{' '}
+                      {f.state === 'unpriced'
+                        ? t(lang, 'À confirmer', 'To be confirmed')
+                        : money(f.balanceCents, f.currency)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  'Lecture uniquement ; aucune transaction, entrée gratuite ou billetterie n’est créée par cette fiche. Aperçu de 25 comptes financiers maximum.',
+                  'Read only; this record creates no transaction, free admission or ticket. Overview of up to 25 financial accounts.',
+                )}
+              </p>
+            </section>
+          )}
+          {data.tickets && (
+            <section id="tickets" class="info-card">
+              <h2>{t(lang, 'Billets et présence', 'Tickets and attendance')}</h2>
+              {!data.tickets.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.tickets.map((ticket) => (
+                    <li>
+                      {financeLabel(lang, ticket.state)} · {date(ticket.issuedAt)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h3>{t(lang, 'Historique de présence', 'Attendance history')}</h3>
+              {!data.attendance?.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.attendance.map((event) => (
+                    <li>
+                      {financeLabel(lang, event.action)} · {date(event.createdAt)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  '25 éléments maximum. Aucun secret QR ni action de check-in n’est exposé dans cet aperçu.',
+                  'Up to 25 items. No QR secret or check-in action is exposed in this overview.',
+                )}
+              </p>
+            </section>
+          )}
+          {p && data.capabilities.security && (
+            <section id="security" class="info-card">
+              <h2>{t(lang, 'Sécurité et sessions', 'Security and sessions')}</h2>
+              <p>
+                MFA :{' '}
+                {p.twoFactorEnabled
+                  ? t(lang, 'configurée', 'configured')
+                  : t(lang, 'non configurée', 'not configured')}
+              </p>
+              <h3>{t(lang, 'Méthodes associées', 'Linked methods')}</h3>
+              {!data.accounts?.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.accounts.map((account) => (
+                    <li>
+                      {account.provider === 'credential'
+                        ? t(lang, 'Email et mot de passe', 'Email and password')
+                        : account.provider}{' '}
+                      · {date(account.createdAt)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h3>{t(lang, 'Sessions actives', 'Active sessions')}</h3>
+              {!data.sessions?.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.sessions.map((session) => (
+                    <li>
+                      {t(lang, 'Créée', 'Created')} {date(session.createdAt)} ·{' '}
+                      {t(lang, 'Expire', 'Expires')} {date(session.expiresAt)}
+                      <p class="muted">
+                        {session.userAgent ||
+                          t(lang, 'Appareil non renseigné', 'Device not provided')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  '50 sessions maximum. Les jetons et secrets MFA ne sont jamais affichés. Confirmez votre mot de passe avant une action sensible.',
+                  'Up to 50 sessions. Session tokens and MFA secrets are never displayed. Confirm your password before sensitive actions.',
+                )}
+              </p>
+              <a class="text-link" href={`/${lang}/account/security/`}>
+                {t(lang, 'Me réauthentifier', 'Reauthenticate')}
+              </a>
+              {!data.isSelf && (
+                <div class="button-row">
+                  <button
+                    type="button"
+                    class="button small outline"
+                    data-record-action={p.disabledAt ? 'enable' : 'disable'}
+                  >
+                    {p.disabledAt
+                      ? t(lang, 'Réactiver le compte', 'Enable account')
+                      : t(lang, 'Désactiver le compte', 'Disable account')}
+                  </button>
+                  <button
+                    type="button"
+                    class="button small outline"
+                    data-record-action="revoke-sessions"
+                  >
+                    {t(lang, 'Révoquer toutes les sessions', 'Revoke all sessions')}
+                  </button>
+                  <button type="button" class="button small outline" data-record-action="reset-mfa">
+                    {t(lang, 'Réinitialiser la MFA', 'Reset MFA')}
+                  </button>
+                  <button type="button" class="button small outline" data-record-reset>
+                    {t(
+                      lang,
+                      'Demander un lien de réinitialisation',
+                      'Request a password reset link',
+                    )}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+          {data.audit && (
+            <section id="history" class="info-card">
+              <h2>{t(lang, 'Historique administratif', 'Administrative history')}</h2>
+              {!data.audit.length ? (
+                <p>{empty}</p>
+              ) : (
+                <ul>
+                  {data.audit.map((event) => (
+                    <li>
+                      {event.action} · {date(event.createdAt)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  '50 opérations maximum dans le périmètre sélectionné. Le journal complet reste disponible dans Journal d’audit.',
+                  'Up to 50 operations in the selected scope. The complete log remains available in Audit log.',
+                )}
+              </p>
+            </section>
+          )}
+          <p class="notice">
+            {t(
+              lang,
+              'Restauration : module à venir. Les inscriptions réelles, paiements et accès restent soumis à leurs verrous indépendants.',
+              'Catering: upcoming module. Real registrations, payments and admission remain subject to their independent gates.',
+            )}
+          </p>
+        </div>
+      )
+    )}
+  </section>
+</Layout>
+<script>
+  import '../../../../scripts/user-record';
+</script>

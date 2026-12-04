@@ -63,3 +63,7 @@ Un compte vérifié peut modifier uniquement son profil et son avatar personnel 
 ## Cumul des rôles dans le panel
 
 Un droit sans rapport dans une autre édition ne doit jamais élargir users.read. Le sélecteur d’éditions du panel se base sur cette permission explicite, puis les données de tournois, attributions et audit sont filtrées par l’édition choisie. Les contrôles serveur refusent l’édition substituée dans les requêtes. Le cumul de plusieurs rôles reste possible sans union implicite de leurs droits de lecture ; la liste du sélecteur et le périmètre des résultats sont deux notions distinctes. Test de régression QA-04, preuves dans progress.md.
+
+## Fiche utilisateur et annuaire
+
+users.read autorise la liste minimale dans son périmètre, jamais les coordonnées globales. users.manage plateforme ouvre profil privé, sécurité et actions réauthentifiées. Les rubriques exigent respectivement roles.manage (édition), registration.manage, entry.manage, finance.read, checkin.read et audit.read. Le contexte explicite restreint même un compte global. Une recherche de futur responsable externe ne donne qu’une fiche d’affectation minimale. Voir [users.md](users.md) pour les limites et la recette.

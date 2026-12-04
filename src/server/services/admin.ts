@@ -1,4 +1,5 @@
-import { and, eq, or, ilike, inArray, desc, sql, type SQL } from 'drizzle-orm';
+import { userScopeFilter } from './user-scope';
+import { and, eq, or, ilike, inArray, desc, sql, type SQL, getTableColumns } from 'drizzle-orm';
 import { handleUnavailableUser } from '../participation/lifecycle';
 import { sendMail } from '../notifications/mail';
 import { mailReady } from '../notifications/readiness';
@@ -68,8 +69,9 @@ export async function adminState(
     );
   let users: {
     id: string;
-    firstName: string;
-    lastName: string;
+    firstName?: string;
+    lastName?: string;
+    username?: string | null;
     nickname: string | null;
     email?: string;
     emailVerified?: boolean;
@@ -78,12 +80,18 @@ export async function adminState(
   if (global || search.trim().length >= 3) {
     const safe = search.replace(/[\\%_]/g, '\\$&');
     const filter: SQL[] = [];
+    if (!global) filter.push(editionId ? userScopeFilter(editionId) : sql`false`);
     if (search)
       filter.push(
         or(
-          ilike(s.user.firstName, '%' + safe + '%'),
-          ilike(s.user.lastName, '%' + safe + '%'),
-          ilike(s.user.email, '%' + safe + '%'),
+          ...(global
+            ? [
+                ilike(s.user.firstName, '%' + safe + '%'),
+                ilike(s.user.lastName, '%' + safe + '%'),
+                ilike(s.user.email, '%' + safe + '%'),
+              ]
+            : []),
+          ilike(s.profile.username, '%' + safe + '%'),
           ilike(s.profile.nickname, '%' + safe + '%'),
         )!,
       );
@@ -117,6 +125,7 @@ export async function adminState(
         firstName: s.user.firstName,
         lastName: s.user.lastName,
         nickname: s.profile.nickname,
+        username: s.profile.username,
         email: s.user.email,
         emailVerified: s.user.emailVerified,
         disabledAt: s.user.disabledAt,
@@ -127,58 +136,91 @@ export async function adminState(
       .orderBy(s.user.id)
       .limit(50)
       .offset((page(pages.users) - 1) * 50);
-    users = global
-      ? rows
-      : rows.map(({ id, firstName, lastName, nickname }) => ({
-          id,
-          firstName,
-          lastName,
-          nickname,
-        }));
+    users = global ? rows : rows.map(({ id, nickname, username }) => ({ id, nickname, username }));
   }
-  const assignments = await db
-    .select({
-      id: s.roleAssignment.id,
-      userId: s.roleAssignment.userId,
-      roleId: s.roleAssignment.roleId,
-      scope: s.roleAssignment.scope,
-      editionId: s.roleAssignment.editionId,
-      tournamentId: s.roleAssignment.tournamentId,
-    })
-    .from(s.roleAssignment)
-    .where(
-      and(
-        global
-          ? editionId
-            ? eq(s.roleAssignment.editionId, editionId)
-            : undefined
-          : inArray(s.roleAssignment.editionId, scopes),
-        pages.assignmentSearch
-          ? sql`cast(${s.roleAssignment.userId} as text) like ${'%' + pages.assignmentSearch.replace(/[\\%_]/g, '\\$&') + '%'}`
-          : undefined,
-      ),
-    )
-    .orderBy(s.roleAssignment.id)
-    .limit(50)
-    .offset((page(pages.assignments) - 1) * 50);
-  const audit = await db
-    .select()
-    .from(s.auditEvent)
-    .where(
-      and(
-        global
-          ? editionId
-            ? eq(s.auditEvent.editionId, editionId)
-            : undefined
-          : inArray(s.auditEvent.editionId, scopes),
-        pages.auditSearch
-          ? ilike(s.auditEvent.action, '%' + pages.auditSearch.replace(/[\\%_]/g, '\\$&') + '%')
-          : undefined,
-      ),
-    )
-    .orderBy(desc(s.auditEvent.createdAt))
-    .limit(50)
-    .offset((page(pages.audit) - 1) * 50);
+  const has = (permission: string) =>
+    rights.some(
+      (r) =>
+        r.permission === permission &&
+        (r.scope === 'platform' || (r.scope === 'edition' && r.editionId === editionId)),
+    );
+  const canManageRoles = has('roles.manage'),
+    canAudit = has('audit.read');
+  const assignments = canManageRoles
+    ? await db
+        .select({
+          id: s.roleAssignment.id,
+          userId: s.roleAssignment.userId,
+          roleId: s.roleAssignment.roleId,
+          scope: s.roleAssignment.scope,
+          editionId: s.roleAssignment.editionId,
+          tournamentId: s.roleAssignment.tournamentId,
+          nickname: s.profile.nickname,
+          username: s.profile.username,
+          roleName: s.roleDefinition.name,
+          editionName: s.edition.name,
+          tournamentName: s.tournament.name,
+        })
+        .from(s.roleAssignment)
+        .innerJoin(s.roleDefinition, eq(s.roleDefinition.id, s.roleAssignment.roleId))
+        .leftJoin(s.profile, eq(s.profile.userId, s.roleAssignment.userId))
+        .leftJoin(s.edition, eq(s.edition.id, s.roleAssignment.editionId))
+        .leftJoin(s.tournament, eq(s.tournament.id, s.roleAssignment.tournamentId))
+        .where(
+          and(
+            global
+              ? editionId
+                ? eq(s.roleAssignment.editionId, editionId)
+                : undefined
+              : inArray(s.roleAssignment.editionId, scopes),
+            pages.assignmentSearch
+              ? or(
+                  eq(s.roleAssignment.userId, pages.assignmentSearch),
+                  ilike(
+                    s.profile.username,
+                    '%' + pages.assignmentSearch.replace(/[\\%_]/g, '\\$&') + '%',
+                  ),
+                  ilike(
+                    s.profile.nickname,
+                    '%' + pages.assignmentSearch.replace(/[\\%_]/g, '\\$&') + '%',
+                  ),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(s.roleAssignment.id)
+        .limit(50)
+        .offset((page(pages.assignments) - 1) * 50)
+    : [];
+  const audit = canAudit
+    ? await db
+        .select({
+          ...getTableColumns(s.auditEvent),
+          actorNickname: s.profile.nickname,
+          actorUsername: s.profile.username,
+          editionName: s.edition.name,
+          tournamentName: s.tournament.name,
+        })
+        .from(s.auditEvent)
+        .leftJoin(s.profile, eq(s.profile.userId, s.auditEvent.actorId))
+        .leftJoin(s.edition, eq(s.edition.id, s.auditEvent.editionId))
+        .leftJoin(s.tournament, eq(s.tournament.id, s.auditEvent.tournamentId))
+        .where(
+          and(
+            global
+              ? editionId
+                ? eq(s.auditEvent.editionId, editionId)
+                : undefined
+              : inArray(s.auditEvent.editionId, scopes),
+            pages.auditSearch
+              ? ilike(s.auditEvent.action, '%' + pages.auditSearch.replace(/[\\%_]/g, '\\$&') + '%')
+              : undefined,
+          ),
+        )
+        .orderBy(desc(s.auditEvent.createdAt))
+        .limit(50)
+        .offset((page(pages.audit) - 1) * 50)
+    : [];
   let stats: Record<string, number> | null = null;
   if (global) {
     const [counts] = await db
@@ -201,6 +243,8 @@ export async function adminState(
   }
   return {
     global,
+    canManageRoles,
+    canAudit,
     editions,
     tournaments,
     roles,

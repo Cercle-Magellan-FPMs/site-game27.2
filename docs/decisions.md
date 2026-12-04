@@ -61,3 +61,7 @@ USER-02 ne sera pas simulé avec le plugin anonymous, des emails de remplacement
 ## T-14 — 3 décembre 2026 — permission et contexte d’édition distincts
 
 Un cumul de rôles ne doit jamais transférer une permission d’une édition à une autre. Le panel déduit les éditions accessibles de users.read explicitement attribué et filtre ses données par l’édition choisie ; les autres permissions du compte ne servent pas à élargir cette lecture. Un superadmin conserve ses droits globaux, mais un filtre explicite d’édition est respecté. Régression reproduite puis corrigée dans services et HTTP, sans modifier les attributions existantes ni les UUID. QA-04 précède l’extension du panel USER-01.
+
+## T-15 — 4 décembre 2026 — fiche utilisateur sans élargissement des droits
+
+Réutiliser les permissions métier et services natifs ; une fiche n’est pas une autorisation globale. Relations de périmètre partagées entre annuaire et fiche, aperçu borné par rubrique, contacts/sessions exclusivement à la gestion globale. L’administration ne modifie pas le consentement de découvrabilité du propriétaire. Mot de passe réinitialisé par le lien Better Auth, jamais par un secret affiché. Les états du backlog ont été réconciliés avec les preuves : OAuth et LFT restent TODO malgré leur ancien marquage DEPLOYED sans implémentation ni preuve ; USER-01 est vérifié localement et attend son propre déploiement.

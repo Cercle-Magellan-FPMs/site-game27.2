@@ -1360,3 +1360,49 @@ button[aria-busy='true']::before {
   vertical-align: middle;
   margin-right: 0.5rem;
 }
+
+.page-header h1 {
+  overflow-wrap: anywhere;
+}
+.record-avatar {
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+[data-user-record] {
+  display: grid;
+  gap: 1.5rem;
+}
+[data-user-record] .info-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-user-record] dd {
+  margin-inline-start: 0;
+  margin-bottom: 0.75rem;
+}
+
+.admin-menu a[aria-current] {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+[data-user-filter].admin-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  max-width: none;
+  gap: 1rem;
+  align-items: end;
+}
+[data-user-filter] label {
+  min-width: 0;
+  margin: 0;
+}
+[data-user-filter] label:first-child {
+  grid-column: 1 / -1;
+}
+[data-user-filter] select {
+  max-width: 100%;
+}

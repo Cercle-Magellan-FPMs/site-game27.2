@@ -95,3 +95,21 @@ USER-02 est BLOCKED sur ce support stable, conformément à l’exception prévu
 ### Vérification QA-04 avant publication
 
 38 unitaires, 85 tests d’intégration PostgreSQL et 40 Playwright réussis ; scénario final supplémentaire de requête filtrée du superadmin réussi. Typage 135 fichiers sans diagnostic, build Astro réussi. Le test a échoué avant correction puis réussi après, avec vérification HTTP et services de l’isolation A/B et du retrait immédiat. Sauvegarde fraîche/restauration préparées pour le lot ; attente de CI puis déploiement uniquement sur dev.
+
+### Déploiement QA-04 — 3 décembre 2026
+
+Commit 9dbc6665c6bdb449c780ec7a6adaa97143f5ff04 réellement déployé, CI Quality 47197449676 réussie, déploiement Dokploy 1WNh403FXDyMGX3g3vcy6 terminé. Sauvegarde chiffrée et restauration isolée vérifiées ; aucun changement de schéma. Les 43 tables hors rate limiter conservent leurs valeurs ; paramètres, clés et Gmail inchangés. /health et /ready HTTPS 200, 32 pages FR/EN mobile/desktop et 11 ressources sans panne ni violation axe/overflow. Node non privilégié et healthy, logs sans erreur, sonde média persistante vérifiée puis retirée. Neuf autres services inchangés, dix services à 1/1. App 52,52 Mio, DB 53,17 Mio, CPU au repos 0 %, VM disponible 6 378 Mio, disque 48 % occupé. Six verrous toujours fermés et bêta conservée.
+
+## USER-01 — annuaire et fiche — 4 décembre 2026
+
+Annuaire multicritère paginé, tri et filtres combinables, identités communautaires, fiche avec rubriques indépendamment autorisées et actions natives réauthentifiées. Contrôle du contexte édition/tournoi, recherche visuelle des responsables et identité humaine dans attributions/audit. Profil administratif sans modification du consentement du propriétaire ; langue et contexte conservés. Guide users.md. Aucun nouveau schéma, service ou activation.
+
+89 tests d’intégration PostgreSQL réussis sur une nouvelle base isolée ; 40 Playwright réussis FR/EN desktop/mobile (41,9 s), dont recherche, fiche, modification, rôles, reset capturé, révocation et désactivation/réactivation. Contrôles HTTP/services : cloisonnement, substitutions UUID, retrait immédiat, contacts masqués, conservation des finances/QR, consentement et acteur d’audit. Test du catalogue de plus de 500 rôles. Captures fictives inspectées et axe/overflow vérifiés.
+
+L’ancien cluster temporaire de test avait perdu ses fichiers après nettoyage du répertoire temporaire ; le premier essai échouait donc pour une cause locale. Il a été remplacé par un cluster PostgreSQL 18 isolé hors dépôt, puis la suite a été réexécutée avec succès. Aucun impact sur PostgreSQL GAME dev. Une première sauvegarde a échoué faute de tunnel SSH local encore ouvert ; le conteneur dev a été repris dans finally. Tunnel privé rétabli, nouvelle capture/restauration en cours ; aucun déploiement avant vérification.
+
+Réconciliation du backlog : USER-01 n’était pas déployé, OAuth-01 et LFT-01 n’ont pas d’implémentation ni preuve dans le dépôt. Leurs états prématurés ont été corrigés sans supprimer leurs exigences. QA-04 est désormais DEPLOYED sur preuves. UX-02 reste partiel ; révisions concurrentes du profil et harmonisation des autres formulaires à poursuivre.
+
+### Validation du lot utilisateurs avant CI
+
+38 unitaires réussis ; typage 144 fichiers sans diagnostic ; build Astro réussi ; audit npm de production : zéro vulnérabilité connue au contrôle. Nouvelle sauvegarde chiffrée cohérente DB/médias/paramètres réussie, restauration isolée puis migrations déjà appliquées/seed idempotent : empreintes historiques inchangées. Aucun média utilisateur à restaurer dans l’archive actuelle ; une sonde privée de persistance sera contrôlée au redéploiement. Ressources préalables : 6 409 Mio disponibles, 17 Go de disque libres (41 % occupé), dix services à 1/1. Aucun changement de schéma nécessaire. Le contrôle visuel desktop a conduit à une grille de filtres compacte ; les quatre parcours FR/EN mobile/desktop sont revérifiés après cette modification CSS. CI et livraison restent à confirmer.

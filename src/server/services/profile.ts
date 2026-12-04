@@ -25,7 +25,7 @@ export const profileInput = z
     language: z.enum(['fr', 'en']),
   })
   .strict();
-export async function updateProfile(userId: string, input: unknown) {
+export async function updateProfile(userId: string, input: unknown, auditActorId?: string) {
   const d = profileInput.parse(input);
   const phone = normalisePhone(d.phone, d.phoneCountry);
   await getDb().transaction(async (tx) => {
@@ -63,14 +63,12 @@ export async function updateProfile(userId: string, input: unknown) {
       discoverable: d.discoverable ?? previous?.discoverable ?? false,
     };
     if (username !== (previous?.username || null))
-      await tx
-        .insert(s.auditEvent)
-        .values({
-          actorId: userId,
-          targetUserId: userId,
-          action: 'profile.username-changed',
-          resourceId: userId,
-        });
+      await tx.insert(s.auditEvent).values({
+        actorId: auditActorId || userId,
+        targetUserId: userId,
+        action: 'profile.username-changed',
+        resourceId: userId,
+      });
     await tx
       .update(s.user)
       .set({
@@ -101,5 +99,14 @@ export async function updateProfile(userId: string, input: unknown) {
           phoneCountry: d.phoneCountry,
         },
       });
+    if (auditActorId)
+      await tx
+        .insert(s.auditEvent)
+        .values({
+          actorId: auditActorId,
+          targetUserId: userId,
+          action: 'admin.user-profile-updated',
+          resourceId: userId,
+        });
   });
 }

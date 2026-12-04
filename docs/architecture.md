@@ -42,3 +42,7 @@ lib/username.ts centralise la normalisation pure ; services/profile.ts applique 
 ## Recherche de joueurs et invitations visuelles
 
 services/players.ts borne les résultats aux identités publiques minimales, contrôle l’activité du demandeur, le consentement aux recherches partielles et le rate limiting. GET /api/players exige une session vérifiée ; scripts/player-picker.ts fournit la sélection avatar/pseudo/@username et une confirmation explicite, puis réutilise le service d’invitations existant par UUID. lib/player-identity.ts centralise les libellés sans noms administratifs ni UUID affichés. Les verrous et l’acceptation individuelle restent ceux du module inscriptions ; aucune adhésion n’est créée par la recherche.
+
+## Annuaire administratif et fiche utilisateur
+
+user-directory et user-record utilisent user-scope pour les relations édition/tournoi ; chaque requête réévalue les permissions depuis PostgreSQL. Pagination serveur et projection explicite des colonnes ; aucune réponse de formulaire ou secret ne sort du service. Le client partage feedback et garde de formulaire. Voir [users.md](users.md). Pas de migration supplémentaire pour ce lot.

@@ -76,3 +76,7 @@ L’espace `/{lang}/account/finance/` présente les paiements/reçus privés et 
 ## Identité communautaire
 
 Le lot initial ajoute username choisi, historique de réservation, bio/découvrabilité volontaires et avatar personnel recadré ; il préserve les UUID, pseudos et comptes existants. Voir [community-identity.md](docs/community-identity.md) pour usage, sécurité, migrations et recette, et [progress.md](docs/progress.md) pour la version réellement déployée. La recherche authentifiée et les invitations visuelles sont documentées dans le même guide ; les sources Discord restent un lot distinct. Aucune activation des opérations événementielles.
+
+## Administration des utilisateurs
+
+Recherche paginée et fiche centralisée avec permissions par rubrique ; voir [users.md](docs/users.md). Contacts et sécurité restent réservés aux permissions globales, sans modifier les verrous opérationnels. Les preuves de CI et de déploiement figurent dans [progress.md](docs/progress.md).

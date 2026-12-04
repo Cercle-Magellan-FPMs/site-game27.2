@@ -1,3 +1,5 @@
+import { userRecord, adminUpdateProfile } from '../../src/server/services/user-record';
+import { queryUsers } from '../../src/server/services/user-directory';
 import { GET as playersGet } from '../../src/pages/api/players';
 import { searchPlayers } from '../../src/server/services/players';
 import {
@@ -595,6 +597,333 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
     const globalA = await adminState(r.p, editionId);
     expect(globalA.assignments.some((a) => a.editionId === otherId)).toBe(false);
     expect(globalA.audit.some((a) => a.editionId === otherId)).toBe(false);
+  });
+  it('paginates and filters the administrative directory without exposing contacts outside the edition', async () => {
+    const r = await root(),
+      c = await account(),
+      target = await account();
+    const editionId = resourceIds['edition-game-27'];
+    const fixtures = Array.from({ length: 26 }, (_, i) => ({
+      id: randomUUID(),
+      name: 'Synthetic Fixture',
+      firstName: 'Synthetic',
+      lastName: 'Fixture',
+      email: 'directory-' + randomUUID() + '@example.invalid',
+      emailVerified: false,
+      createdAt: new Date('2020-01-01T00:00:00Z'),
+      language: 'fr',
+      username: 'dir_fixture_' + String(i).padStart(2, '0'),
+    }));
+    // Metadata-only, unverified records: no fake verification or reusable credential.
+    await getDb()
+      .insert(s.user)
+      .values(fixtures.map(({ username, ...user }) => user));
+    await getDb()
+      .insert(s.profile)
+      .values(
+        fixtures.map((u) => ({
+          userId: u.id,
+          username: u.username,
+          nickname: 'Synthetic fixture',
+        })),
+      );
+    await getDb()
+      .insert(s.usernameClaim)
+      .values(fixtures.map((u) => ({ userId: u.id, username: u.username })));
+    const options = {
+      q: 'dir_fixture',
+      verified: false,
+      sort: 'username',
+      direction: 'asc',
+      pageSize: 25,
+    };
+    const first = await queryUsers(r.p, options),
+      second = await queryUsers(r.p, { ...options, page: 2 });
+    expect(first).toMatchObject({ total: 26, pages: 2, page: 1, pageSize: 25 });
+    expect(first.rows).toHaveLength(25);
+    expect(second.rows).toHaveLength(1);
+    expect(first.rows[0].username).toBe('dir_fixture_00');
+    expect(second.rows[0].username).toBe('dir_fixture_25');
+    expect(new Set([...first.rows, ...second.rows].map((u) => u.id)).size).toBe(26);
+    expect(first.rows[0].email).toContain('@example.invalid');
+    expect(await queryUsers(r.p, { ...options, page: 99999 })).toMatchObject({
+      total: 26,
+      rows: [],
+    });
+    expect((await queryUsers(r.p, { q: 'dir_fixture', verified: true })).total).toBe(0);
+    expect((await queryUsers(r.p, { accountType: 'local' })).total).toBe(0);
+    await enableMfa(c.c);
+    c.p = await c.c.principal();
+    const [grant] = await getDb()
+      .insert(s.roleAssignment)
+      .values({ userId: c.p.user.id, roleId: baseRoles.comitee, scope: 'edition', editionId })
+      .returning();
+    await getDb()
+      .insert(s.roleAssignment)
+      .values({ userId: target.p.user.id, roleId: baseRoles.comitee, scope: 'edition', editionId });
+    expect(
+      (
+        await target.c.account('profile', {
+          firstName: 'Private',
+          lastName: 'LegalName',
+          language: 'fr',
+          nickname: 'Allowed Player',
+          username: 'ScopedPlayer',
+        })
+      ).status,
+    ).toBe(200);
+    const scoped = await queryUsers(c.p, { editionId, q: 'ScopedPlayer' });
+    expect(scoped.rows).toHaveLength(1);
+    expect(scoped.rows[0].id).toBe(target.p.user.id);
+    for (const key of [
+      'firstName',
+      'lastName',
+      'email',
+      'twoFactorEnabled',
+      'lastActivity',
+      'avatarKey',
+    ])
+      expect(key in scoped.rows[0]).toBe(false);
+    expect((await queryUsers(c.p, { editionId, q: 'LegalName' })).rows).toEqual([]);
+    expect((await queryUsers(c.p, { editionId, q: 'dir_fixture' })).rows).toEqual([]);
+    await expect(queryUsers(c.p, { editionId, mfa: true })).rejects.toThrow('FORBIDDEN');
+    await expect(queryUsers(c.p, { editionId, sort: 'activity' })).rejects.toThrow('FORBIDDEN');
+    await expect(queryUsers(c.p, { editionId: randomUUID() })).rejects.toThrow('FORBIDDEN');
+    expect((await c.c.admin('users-query', { editionId, q: 'ScopedPlayer' })).status).toBe(200);
+    expect((await target.c.admin('users-query', { editionId })).status).toBe(403); // Administrative session has no verified MFA.
+    await getDb().delete(s.roleAssignment).where(eq(s.roleAssignment.id, grant.id));
+    expect((await c.c.admin('users-query', { editionId })).status).toBe(403);
+  });
+  it('isolates every section of the administrative record and provides a public-only assignment view', async () => {
+    const r = await root(),
+      c = await account(),
+      target = await account(),
+      external = await account();
+    const editionId = resourceIds['edition-game-27'],
+      otherId = randomUUID();
+    await enableMfa(c.c);
+    c.p = await c.c.principal();
+    const [existing] = await getDb().select().from(s.edition).where(eq(s.edition.id, editionId));
+    await getDb()
+      .insert(s.edition)
+      .values({ ...existing, id: otherId, legacyId: otherId, slug: 'record-' + otherId });
+    await getDb()
+      .insert(s.roleAssignment)
+      .values([
+        { userId: c.p.user.id, roleId: baseRoles.comitee, scope: 'edition', editionId },
+        {
+          userId: target.p.user.id,
+          roleId: baseRoles.comitee,
+          scope: 'edition',
+          editionId: otherId,
+        },
+      ]);
+    await getDb()
+      .insert(s.eventRegistration)
+      .values([
+        { userId: target.p.user.id, editionId, state: 'accepted' },
+        { userId: target.p.user.id, editionId: otherId, state: 'accepted' },
+      ]);
+    await getDb()
+      .insert(s.financialOrder)
+      .values([
+        { userId: target.p.user.id, editionId, reference: randomUUID(), currency: 'USD' },
+        { userId: target.p.user.id, editionId: otherId, reference: randomUUID(), currency: 'EUR' },
+      ]);
+    for (const id of [editionId, otherId])
+      await getDb()
+        .insert(s.ticket)
+        .values({
+          editionId: id,
+          userId: target.p.user.id,
+          reference: randomUUID(),
+          tokenHash: 'sensitive-hash-' + randomUUID(),
+          tokenCiphertext: 'sensitive-ciphertext-' + randomUUID(),
+        });
+    const scoped = await userRecord(c.p, { userId: target.p.user.id, editionId });
+    expect(scoped.privateProfile).toBeNull();
+    expect(scoped.sessions).toBeNull();
+    expect(scoped.accounts).toBeNull();
+    expect(scoped.registrations?.map((e) => e.editionId)).toEqual([editionId]);
+    expect(scoped.finances?.map((e) => e.editionId)).toEqual([editionId]);
+    expect(scoped.finances?.[0].currency).toBe('USD');
+    expect(scoped.tickets?.map((e) => e.editionId)).toEqual([editionId]);
+    expect(scoped.roles?.some((role) => role.editionId === otherId)).toBe(false);
+    expect(
+      scoped.roleOptions.some((role) => role.scope === 'platform' || role.name === 'comitee'),
+    ).toBe(false);
+    const serialized = JSON.stringify(scoped);
+    expect(serialized.includes(target.email)).toBe(false);
+    expect(serialized.includes('sensitive-')).toBe(false);
+    const full = await userRecord(r.p, { userId: target.p.user.id });
+    expect(full.privateProfile?.email).toBe(target.email);
+    expect(full.finances).toHaveLength(2);
+    expect(full.tickets).toHaveLength(2);
+    expect(full.sessions?.length).toBeGreaterThan(0);
+    expect(JSON.stringify(full).includes('sensitive-')).toBe(false);
+    expect((await getDb().select().from(s.financialOrder)).length).toBe(2);
+    expect((await getDb().select().from(s.paymentTransaction)).length).toBe(0);
+    expect((await getDb().select().from(s.checkInEvent)).length).toBe(0);
+    await expect(userRecord(c.p, { userId: external.p.user.id, editionId })).rejects.toThrow(
+      'NOT_FOUND',
+    );
+    const assign = await userRecord(c.p, {
+      userId: external.p.user.id,
+      editionId,
+      intent: 'assignment',
+    });
+    expect(assign.assignmentOnly).toBe(true);
+    expect(assign.capabilities.roles).toBe(true);
+    for (const key of [
+      'privateProfile',
+      'registrations',
+      'entries',
+      'teams',
+      'finances',
+      'tickets',
+      'attendance',
+      'sessions',
+      'accounts',
+      'audit',
+    ] as const)
+      expect(assign[key]).toBeNull();
+    expect(assign.editions.map((e) => e.id)).toEqual([editionId]);
+    await expect(
+      userRecord(c.p, { userId: target.p.user.id, editionId: otherId, intent: 'assignment' }),
+    ).rejects.toThrow('FORBIDDEN');
+    const url = new URL(
+      origin +
+        '/api/admin/user-record?userId=' +
+        external.p.user.id +
+        '&editionId=' +
+        editionId +
+        '&intent=assignment',
+    );
+    const result = await adminRouteGet({
+      request: new Request(url, { headers: c.c.headers() }),
+      url,
+      params: { action: 'user-record' },
+    } as never);
+    expect(result.status).toBe(200);
+    expect((await result.json()).privateProfile).toBeNull();
+    expect(
+      (await getDb().select().from(s.auditEvent).where(eq(s.auditEvent.action, 'user.record-read')))
+        .length,
+    ).toBeGreaterThan(0);
+  });
+  it('protects administrative profile changes and native reset links with MFA, reauthentication and audit', async () => {
+    const r = await root(),
+      a = await account();
+    const input = {
+      firstName: 'Managed',
+      lastName: 'Fictional',
+      nickname: 'Managed Player',
+      username: 'managed_player',
+      bio: 'A fixture',
+      language: 'en',
+      phone: '+1 202 555 0100',
+      phoneCountry: 'US',
+    };
+    await expect(adminUpdateProfile(a.p, a.p.user.id, input)).rejects.toThrow();
+    expect(
+      (await r.c.admin('user-profile', { ...input, userId: a.p.user.id, twoFactorEnabled: true }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await r.c.admin('user-profile', { ...input, userId: a.p.user.id, discoverable: true }))
+        .status,
+    ).toBe(400);
+    await expect(
+      adminUpdateProfile(r.p, a.p.user.id, { ...input, discoverable: true }),
+    ).rejects.toThrow();
+    expect((await a.c.account('profile', { ...input, discoverable: true })).status).toBe(200);
+    await getDb()
+      .update(s.session)
+      .set({ stepUpAt: new Date(0) })
+      .where(eq(s.session.id, r.p.session.id));
+    expect((await r.c.admin('user-profile', { ...input, userId: a.p.user.id })).status).toBe(403);
+    expect((await r.c.account('step-up', { password })).status).toBe(200);
+    r.p = await r.c.principal();
+    const [before] = await getDb()
+      .select()
+      .from(s.account)
+      .where(and(eq(s.account.userId, a.p.user.id), eq(s.account.providerId, 'credential')));
+    expect((await r.c.admin('user-profile', { ...input, userId: a.p.user.id })).status).toBe(200);
+    const [user] = await getDb().select().from(s.user).where(eq(s.user.id, a.p.user.id));
+    const [profile] = await getDb()
+      .select()
+      .from(s.profile)
+      .where(eq(s.profile.userId, a.p.user.id));
+    expect(user).toMatchObject({
+      id: a.p.user.id,
+      email: a.email,
+      emailVerified: true,
+      firstName: 'Managed',
+      twoFactorEnabled: false,
+    });
+    expect(profile).toMatchObject({
+      username: 'managed_player',
+      phone: '+12025550100',
+      discoverable: true,
+    });
+    const [after] = await getDb()
+      .select()
+      .from(s.account)
+      .where(and(eq(s.account.userId, a.p.user.id), eq(s.account.providerId, 'credential')));
+    expect(before.password === after.password).toBe(true);
+    const [audit] = await getDb()
+      .select()
+      .from(s.auditEvent)
+      .where(eq(s.auditEvent.action, 'admin.user-profile-updated'));
+    expect(audit.actorId).toBe(r.p.user.id);
+    expect(audit.targetUserId).toBe(a.p.user.id);
+    expect(JSON.stringify(audit).includes(a.email)).toBe(false);
+    expect((await a.c.admin('user-password-reset', { userId: r.p.user.id })).status).toBe(403);
+    const reset = await r.c.admin('user-password-reset', { userId: a.p.user.id });
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ ok: true });
+    expect(mails.some((m) => m.to.includes(a.email) && m.text.includes('/en/account/reset/'))).toBe(
+      true,
+    );
+  });
+  it('keeps core role choices available in large catalogues and narrows organisers by edition', async () => {
+    const r = await root(),
+      target = await account(),
+      editionId = resourceIds['edition-game-27'],
+      otherId = randomUUID();
+    const [existing] = await getDb().select().from(s.edition).where(eq(s.edition.id, editionId));
+    await getDb()
+      .insert(s.edition)
+      .values({ ...existing, id: otherId, legacyId: otherId, slug: 'catalogue-' + otherId });
+    const tournaments = Array.from({ length: 510 }, (_, i) => ({
+      id: randomUUID(),
+      editionId: otherId,
+      legacyId: randomUUID(),
+      slug: 'catalogue-' + i,
+      name: 'Catalogue fixture ' + i,
+      confirmed: false,
+    }));
+    await getDb().insert(s.tournament).values(tournaments);
+    await getDb()
+      .insert(s.roleDefinition)
+      .values(
+        tournaments.map((t, i) => ({
+          id: randomUUID(),
+          name: 'resp-tournament-catalogue-' + i,
+          scope: 'tournament' as const,
+          tournamentId: t.id,
+          administrative: true,
+        })),
+      );
+    const all = await userRecord(r.p, { userId: target.p.user.id });
+    expect(all.roleOptionsHasMore).toBe(true);
+    expect(all.roleOptions.length).toBe(500);
+    expect(all.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
+    const scoped = await userRecord(r.p, { userId: target.p.user.id, editionId });
+    expect(
+      scoped.roleOptions.every((role) => !role.tournamentId || role.editionId === editionId),
+    ).toBe(true);
+    expect(scoped.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
   });
   it('updates optional international profile and revokes sessions', async () => {
     const a = await account();

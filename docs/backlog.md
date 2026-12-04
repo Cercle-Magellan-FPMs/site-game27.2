@@ -11,9 +11,9 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | DEPLOYED     |
 | ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | DEPLOYED     |
 | ID-03    | P1       | Recherche, invitations par username et identité cohérente                                             | ID-01, ID-02             | DEPLOYED     |
-| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | DEPLOYED     |
+| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | VERIFIED      |
 | USER-02  | P1       | Étude Better Auth et vrais comptes sans email, récupération et MFA                                    | BASE-01, ID-01, EXT-10   | BLOCKED      |
-| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | DEPLOYED     |
+| OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | TODO          |
 | OAUTH-02 | P1       | Sources pseudo/avatar, cache, synchro, panel et erreurs                                               | OAUTH-01, ID-02          | TODO         |
 | OAUTH-03 | P2       | Recette OAuth réelle avec application dev                                                             | OAUTH-01–02, EXT-01      | TODO         |
 | MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | TODO         |
@@ -37,7 +37,7 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | BOT-03   | P1       | Slash commands et adhésion explicite                                                                  | BOT-01                   | TODO         |
 | BOT-04   | P1       | Outbox Discord, notifications, préférences et retries                                                 | BOT-01, FOOD-03, COMP-03 | TODO         |
 | BOT-05   | P2       | Recette bot sur serveur de test dédié                                                                 | BOT-01–04, EXT-02        | TODO         |
-| LFT-01   | P1       | Annonces volontaires, recherche, critères, demandes/invitations                                       | ID-03                    | DEPLOYED     |
+| LFT-01   | P1       | Annonces volontaires, recherche, critères, demandes/invitations                                       | ID-03                    | TODO          |
 | LFT-02   | P1       | Expiration, signalement, modération et activations                                                    | LFT-01                   | TODO         |
 | OPS-01   | P0       | Sauvegarde/restauration chiffrée, procédures rollback par lot                                         | BASE-01                  | IN_PROGRESS  |
 | OPS-02   | P1       | Sauvegardes automatisables, rétention, supervision, adaptateurs distants sans destination             | OPS-01                   | IN_PROGRESS  |
@@ -45,7 +45,7 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | QA-01    | P0       | Revue sécurité et autorisations continue ; corrections                                                | BASE-01                  | IN_PROGRESS  |
 | QA-02    | P1       | Accessibilité, charge, concurrence, performances et optimisation                                      | Lots fonctionnels        | TODO         |
 | QA-03    | P1       | Recette transversale finale, CI/build, régression et déploiement                                      | Lots fonctionnels        | TODO         |
-| QA-04    | P0       | Corriger le cumul indu de périmètres dans le panel utilisateurs, attributions et audit                | BASE-02                  | VERIFIED     |
+| QA-04    | P0       | Corriger le cumul indu de périmètres dans le panel utilisateurs, attributions et audit                | BASE-02                  | DEPLOYED      |
 | READY-01 | P1       | Guides comité/responsables/trésorerie/accueil/restauration, passation et procédure future prod        | Lots fonctionnels        | TODO         |
 | READY-02 | P1       | Checklist légale, conservation, financière, opérationnelle et activation                              | EXT-06–08                | TODO         |
 | READY-03 | P1       | Bilan preuves et conditions restantes ; aucune activation/production                                  | QA-03, READY-01–02       | TODO         |

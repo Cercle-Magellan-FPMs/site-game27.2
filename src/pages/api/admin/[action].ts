@@ -1,3 +1,10 @@
+import { profileInput } from '../../../server/services/profile';
+import {
+  userRecord,
+  adminUpdateProfile,
+  adminRequestPasswordReset,
+} from '../../../server/services/user-record';
+import { queryUsers } from '../../../server/services/user-directory';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { requireUser, AccessError } from '../../../server/auth/context';
@@ -24,6 +31,17 @@ export const GET: APIRoute = async ({ request, params, url }) => {
       .parse(url.searchParams.get('editionId') || undefined);
     if (params.action === 'mail-settings')
       return Response.json(await mailSettings(p, z.uuid().parse(editionId)));
+    if (params.action === 'user-record')
+      return Response.json(
+        await userRecord(p, {
+          userId: url.searchParams.get('userId'),
+          ...(url.searchParams.get('intent') ? { intent: url.searchParams.get('intent') } : {}),
+          ...(editionId ? { editionId } : {}),
+          ...(url.searchParams.get('tournamentId')
+            ? { tournamentId: url.searchParams.get('tournamentId') }
+            : {}),
+        }),
+      );
     if (params.action === 'state') {
       return Response.json(
         await adminState(
@@ -56,6 +74,24 @@ export const POST: APIRoute = async ({ request, params }) => {
     const input = await body(request);
     const p = await requireUser(request.headers);
     switch (params.action) {
+      case 'user-password-reset':
+        await adminRequestPasswordReset(
+          p,
+          z.object({ userId: z.uuid() }).strict().parse(input).userId,
+          request.headers,
+        );
+        break;
+      case 'user-profile': {
+        const { userId, ...profile } = profileInput
+          .omit({ discoverable: true })
+          .extend({ userId: z.uuid() })
+          .strict()
+          .parse(input);
+        await adminUpdateProfile(p, userId, profile);
+        break;
+      }
+      case 'users-query':
+        return Response.json(await queryUsers(p, input));
       case 'mail-settings':
         await saveMailSettings(p, input);
         break;
