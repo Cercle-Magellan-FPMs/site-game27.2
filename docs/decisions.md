@@ -65,3 +65,13 @@ Un cumul de rôles ne doit jamais transférer une permission d’une édition à
 ## T-15 — 4 décembre 2026 — fiche utilisateur sans élargissement des droits
 
 Réutiliser les permissions métier et services natifs ; une fiche n’est pas une autorisation globale. Relations de périmètre partagées entre annuaire et fiche, aperçu borné par rubrique, contacts/sessions exclusivement à la gestion globale. L’administration ne modifie pas le consentement de découvrabilité du propriétaire. Mot de passe réinitialisé par le lien Better Auth, jamais par un secret affiché. Les états du backlog ont été réconciliés avec les preuves : OAuth et LFT restent TODO malgré leur ancien marquage DEPLOYED sans implémentation ni preuve ; USER-01 est vérifié localement et attend son propre déploiement.
+
+## T-16 - 4 December 2026 - private visual badges
+
+Keep Node SSR and generate PDFs locally with PDFKit/Fontkit, without a remote rendering service or browser in production. Noto fonts/licences are pinned by commit/size/SHA-256 and prepared during build; embedding/subsetting makes the output independent from installed printer fonts. Explicit Unicode bidi runs and whole-run shaping avoid incorrect Arabic word order; rendering and text extraction are both verified. Unsupported glyphs or unreadable overflow block a real export.
+
+Visual categories never grant roles. New templates start disabled; an independent operator gate also remains closed. Reuse an existing live ticket token only under separate permission and existing ticketing gates; no issuance, payment or check-in from printing. Optional legal names need a specific scoped permission. No personalised PDF in public storage; audit counts/resource/scope rather than personal copies. The default 85 x 55 mm is a sample layout, with actual holders/printing still awaiting validation.
+
+## T-17 - 4 December 2026 - explicit private cache policy
+
+Middleware now marks private pages and APIs private, no-store. It previously replaced response-specific private directives with no-store (which already prohibited storage). Keep the stronger explicit policy across the real HTTP response as well as direct route tests. Readiness also checks the additive badge schema before accepting the new application version; migrations remain an explicit operator step, never a web startup action.

@@ -66,3 +66,7 @@ Montants integer en centimes, sommes calculées en entier sûr ; jamais de float
 ## Identité communautaire (migrations 0014–0015)
 
 44 tables au total après ce lot (les 43 du socle et username_claim). profile ajoute username canonique unique nullable, bio facultative bornée, discoverable false par défaut et avatar_key nullable. username_claim réserve les noms par propriétaire UUID et conserve les réservations sans référence au compte supprimé. Aucun pseudo existant ni relation métier n’est remplacé. Voir community-identity.md pour les transactions et limites de confidentialité. État de déploiement et preuves dans progress.md.
+
+## Badge templates
+
+`badge_template` stores a UUID, edition UUID, name, disabled-by-default activation, optimistic revision, validated JSON configuration, timestamps and optional logo FK. JSON logo ID must equal the FK; referenced media cannot be deleted. No new participant, financial, ticket or attendance data is stored. Migrations 0016 and 0017 are additive; render/export uses existing identities and associations.

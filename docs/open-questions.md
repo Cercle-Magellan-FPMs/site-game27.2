@@ -72,3 +72,7 @@ Restent à préparer : sauvegarde indépendante et supervision, recette physique
 ## Dépendance technique — comptes sans email
 
 USER-02 : support natif stable de Better Auth pour User.email nullable encore absent au 3 décembre 2026. Aucune adresse de remplacement ni authentification parallèle autorisée. Reprendre après disponibilité d’une version stable et vérification de migration ; sinon un changement d’architecture ou de contrainte demanderait une décision explicite. Voir local-accounts-study.md ; ne bloque pas les lots indépendants.
+
+## Badge physical validation
+
+Confirm actual holder dimensions, orientation, printable margins and design; 85 x 55 mm is an example, not an official choice. Review the rendered PDF at 100%, paper cut/bleed and phone scan before enabling exports. Decide which categories need names/QR and who may retain the downloaded PDFs. No real print/export gate is opened by this delivery.

@@ -80,3 +80,7 @@ Le lot initial ajoute username choisi, historique de réservation, bio/découvra
 ## Administration des utilisateurs
 
 Recherche paginée et fiche centralisée avec permissions par rubrique ; voir [users.md](docs/users.md). Contacts et sécurité restent réservés aux permissions globales, sans modifier les verrous opérationnels. Les preuves de CI et de déploiement figurent dans [progress.md](docs/progress.md).
+
+## Badges imprimables
+
+Modeles par edition, selection scoped et PDF locaux : [guide des badges](docs/badges.md). Preparer les polices verifiees avec `npm run fonts:prepare`. Les exports reels restent fermes par defaut, independamment des billets et du check-in.

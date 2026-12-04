@@ -348,3 +348,39 @@ export async function checkIn(
     return r;
   });
 }
+
+/** Private printing adapter: reuse a live ticket; never issue or mutate one. */
+export async function ticketTokenForBadge(
+  actor: Principal,
+  editionId: string,
+  userId: string,
+  tournamentId?: string,
+) {
+  await authorize(actor, 'badge.qr', { editionId, tournamentId });
+  requireRecent(actor);
+  if (!gate('TICKETING') || !(await configuration(getDb(), editionId)).data.ticketsEnabled)
+    return undefined;
+  if (tournamentId) {
+    const [t] = await getDb()
+      .select({ id: s.tournament.id })
+      .from(s.tournament)
+      .where(and(eq(s.tournament.id, tournamentId), eq(s.tournament.editionId, editionId)));
+    if (!t) throw new AccessError('INVALID_SCOPE', 400);
+  }
+  const { userScopeFilter } = await import('../services/user-scope');
+  const [ticket] = await getDb()
+    .select({ ticket: s.ticket })
+    .from(s.ticket)
+    .innerJoin(s.user, eq(s.user.id, s.ticket.userId))
+    .where(
+      and(
+        eq(s.ticket.editionId, editionId),
+        eq(s.ticket.userId, userId),
+        eq(s.ticket.state, 'valid'),
+        userScopeFilter(editionId, tournamentId),
+      ),
+    );
+  return ticket
+    ? await symmetricDecrypt({ key: tokenKey(), data: ticket.ticket.tokenCiphertext })
+    : undefined;
+}

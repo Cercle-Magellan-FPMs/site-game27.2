@@ -46,3 +46,7 @@ services/players.ts borne les résultats aux identités publiques minimales, con
 ## Annuaire administratif et fiche utilisateur
 
 user-directory et user-record utilisent user-scope pour les relations édition/tournoi ; chaque requête réévalue les permissions depuis PostgreSQL. Pagination serveur et projection explicite des colonnes ; aucune réponse de formulaire ou secret ne sort du service. Le client partage feedback et garde de formulaire. Voir [users.md](users.md). Pas de migration supplémentaire pour ce lot.
+
+## Printable badges
+
+A pure Node PDF renderer accepts a validated template and a minimised internal DTO. PostgreSQL services authorise selection and each sensitive field before rendering; no financial or admission mutation is called. Runtime has no font download or external PDF service. Pinned fonts/licences are prepared at build and embedded/subset in PDFs; Unicode shaping and bidi runs are handled explicitly. One real export at a time, bounded batch/output and rate limits. See [badges.md](badges.md).

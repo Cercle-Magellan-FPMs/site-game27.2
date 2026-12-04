@@ -67,3 +67,7 @@ Un droit sans rapport dans une autre édition ne doit jamais élargir users.read
 ## Fiche utilisateur et annuaire
 
 users.read autorise la liste minimale dans son périmètre, jamais les coordonnées globales. users.manage plateforme ouvre profil privé, sécurité et actions réauthentifiées. Les rubriques exigent respectivement roles.manage (édition), registration.manage, entry.manage, finance.read, checkin.read et audit.read. Le contexte explicite restreint même un compte global. Une recherche de futur responsable externe ne donne qu’une fiche d’affectation minimale. Voir [users.md](users.md) pour les limites et la recette.
+
+## Badges
+
+See [badges.md](badges.md). badge.read, badge.manage, badge.export, badge.names and badge.qr are separate scoped permissions. Committee/superadmin receive them in their own scopes; check-in and tournament organisers only read/export, without names or QR by default. Configuration is edition-only, never granted by a visual category. Effective MFA and recent authentication remain required for changes and real exports; no implicit ticket issuance or attendance.

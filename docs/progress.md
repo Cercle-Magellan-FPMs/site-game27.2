@@ -137,3 +137,31 @@ The local API reader initially treated Dokploy's empty successful deploy respons
 Full 40-browser regression suite passed after the save interaction correction; four extended FR/EN mobile/desktop CMS scenarios with PDF then passed. Final type check: 146 files, no diagnostic; 38 unit tests passed. No backend/schema/dependency changes, existing 89 PostgreSQL integration checks retained for CI. Inline images/PDF, invalid content, retry, pending progression, save lock, private access, reuse/removal and axe are covered. Uploaded files remain private until the established approval/publication flow. Backup, CI and dev deployment pending.
 
 Fresh MEDIA-01 backup/restore passed: encrypted DB, media and app parameters, all original preservation fingerprints unchanged after isolated restore and idempotent seed. Current dev commit f9e2ce2, healthy; 6271 MiB available and 16 GB disk free before this lot. No active DB migration required. Auto Deploy checked again: only GAME dev targets this repository, disabled.
+
+### MEDIA-01 deployed - 4 December 2026
+
+Commit b1bbc685b672c89791eef0ee58332c2500f5b052, Quality CI 47302442040 successful; Dokploy skjcWGyd_eNTvq_23XZg1 done on GAME dev only. No migration. Fresh encrypted backup/isolated restore passed; all original values in 43 preservation tables unchanged. Configuration, Gmail, keys, mount and operational gates unchanged. Public signup/collection preserved.
+
+Container healthy/running as node, four startup lines without errors. HTTPS /health and /ready 200. Private media probe persisted across replacement and was removed. Nine other service specs/images unchanged, all ten services 1/1. Thirty-two public/auth pages and eleven assets passed FR/EN mobile/desktop, axe, overflow and HTTP/script-error checks. The final pass explicitly checked signup/forgot routes without redirects (earlier aliases could redirect to login); no forms submitted or real accounts changed.
+
+During public checks: app 92.57 MiB / CPU 9.99%, DB 61.72 MiB / CPU 1.45%, VM available 6253 MiB, swap unused, disk 45% occupied / 16 GB free. No new service, network or production change.
+
+## BADGE-01/02 - implementation and validation in progress
+
+Edition-scoped templates, optimistic revisions and logo FK/protection; human selection by edition/tournament/team/account/status, deduplicated and paginated; pure local PDF rendering, individual or sheets, physical mm/bleed/crop marks, avatar conversion/fallback, optional existing-ticket QR and separate field permissions. Independent BADGE_EXPORTS_ENABLED gate defaults false; templates start disabled. No real activation, account creation, payment, ticket issuance or attendance mutation.
+
+43 unit checks pass. Six new PostgreSQL scenarios passed, including concurrent edits, direct service/HTTP UUID isolation, immediate permission removal, private previews, closed gates, deduplication, logo rights and references, international text/page geometry, decoded ticket QR and revocation without issuance/check-in. Four FR/EN desktop/mobile UI scenarios passed for template/preview/export on isolated fictional accounts; private cache directives are now explicit in middleware too.
+
+PDF pages rendered and inspected, including Greek, Cyrillic, Japanese, Korean and Arabic. Explicit bidi runs and whole-run Fontkit shaping correct word order; font sources/licences pinned at build, no runtime download. Missing glyphs or unreadable overflow reject real output. A WebP avatar conversion to PNG was added for PDFKit and is being verified. Physical holder/print/scan validation remains external.
+
+Full integration run: 94/95 passed. The prior large-catalogue fixture reused globally unique static role names across reruns on the same isolated database. Fixture names now include their tournament UUID and its own catalogue is cleaned after the case; no assertion removed or production code relaxed. Rerunning the fixture and badges, then full regression before publication. No migration executed on GAME dev yet.
+
+### Badges - final local validation before CI
+
+Full PostgreSQL regression: 95/95 passed (354.39 s), including the re-executable large-catalogue fixture. Six badge scenarios passed again after final font/avatar adjustments. 43 unit checks, type check on 155 files without diagnostics, and Astro build passed. Full Playwright regression 40/40 passed (41.6 s); four extended CMS/badge paths passed again after the final localised validation/retry and avatar fallback improvements. Production npm audit: zero known vulnerabilities at this check.
+
+Two PDF sheets were rendered and visually inspected. Exact mm sizes, pages, long text and Greek/Cyrillic/Arabic/Japanese/Korean/Hebrew/Devanagari/monochrome emoji were exercised; QR decoded from the generated PDF then invalid after ticket revocation. Real avatar WebP was converted and verified as an embedded PNG image in the PDF. Invalid geometry retains input and allows retry; no premature success while work is pending. Absent avatar uses the shared default SVG rather than a broken private image request.
+
+Fresh encrypted DB/media/parameters backup and isolated restoration passed. Migrations 0016/0017 and idempotent seed rehearsed on that copy preserve all original table fingerprints; no active DB migration yet. Runtime/migrator separation retained. Readiness checks the new schema, while process health remains independent. CI will also build the Docker runtime with pinned font assets; a fresh snapshot/restoration will precede active migration after green CI.
+
+BADGE-01/02 are VERIFIED locally, not deployed. BADGE-03 remains BLOCKED on actual holders/dimensions and physical print/phone recipe (EXT-05). All existing real-operation gates remain false; the new badge export gate is absent/false by default, templates disabled by default, and no data collection setting changed. Next stable lot after this delivery: catering reservations, without any financial coupling.

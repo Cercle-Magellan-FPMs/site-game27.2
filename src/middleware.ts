@@ -54,7 +54,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (process.env.APP_ENV === 'staging') response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', 'no-store');
   if (privatePage || context.url.pathname.startsWith('/api/')) {
-    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('Cache-Control', 'private, no-store');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
   response.headers.set('X-Content-Type-Options', 'nosniff');

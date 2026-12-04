@@ -689,4 +689,93 @@ for (const language of ['fr', 'en'])
     );
     await page.goto(`/${language}/admin/cms/general/`);
     await expect(page.locator('select[name=editionId]').first()).toHaveValue(editionId);
+    const badgeUsername = 'badge_' + randomUUID().replaceAll('-', '').slice(0, 12);
+    expect(
+      (
+        await page.request.post(base + '/api/account/profile', {
+          headers: { origin: base },
+          data: {
+            firstName: 'Fictional',
+            lastName: 'Badge',
+            nickname: 'Badge Fixture',
+            username: badgeUsername,
+            language,
+          },
+        })
+      ).status(),
+    ).toBe(200);
+    await page.goto(`/${language}/admin/badges/?editionId=${editionId}`);
+    await expect(page.locator('h1')).toHaveText(fr ? 'Badges imprimables' : 'Printable badges');
+    const badgeEditor = page.locator('.badge-editor');
+    await badgeEditor.locator('[name=name]').fill('Fictional badge template');
+    await badgeEditor.locator('[name=widthMm]').fill('20');
+    await badgeEditor
+      .getByRole('button', {
+        name: fr ? 'Enregistrer le mod\u00e8le' : 'Save template',
+        exact: true,
+      })
+      .click();
+    await expect(badgeEditor.locator('[data-badge-editor-feedback]')).toHaveAttribute(
+      'data-state',
+      'error',
+    );
+    await expect(badgeEditor.locator('[name=widthMm]')).toHaveValue('20');
+    await badgeEditor.locator('[name=widthMm]').fill('85');
+    const samplePdf = page.waitForResponse((r) => r.url().includes('/api/badges/sample'));
+    await badgeEditor
+      .getByRole('button', {
+        name: fr ? 'Télécharger un aperçu fictif' : 'Download fictional preview',
+        exact: true,
+      })
+      .click();
+    const previewResponse = await samplePdf;
+    expect(previewResponse.status()).toBe(200);
+    expect(previewResponse.headers()['content-type']).toBe('application/pdf');
+    await badgeEditor
+      .getByRole('button', { name: fr ? 'Enregistrer le modèle' : 'Save template', exact: true })
+      .click();
+    await expect(page.locator('[data-badge-feedback]')).toContainText(
+      fr ? 'Modèle enregistré.' : 'Template saved.',
+    );
+    const badgeFilter = page.locator('[data-badge-filter]');
+    await badgeFilter.locator('[name=q]').fill(badgeUsername);
+    await badgeFilter
+      .getByRole('button', {
+        name: fr ? 'Rechercher et réinitialiser la sélection' : 'Search and reset selection',
+        exact: true,
+      })
+      .click();
+    await expect(page.locator('.badge-person')).toHaveCount(1);
+    await page.locator('.badge-person input').check();
+    await expect
+      .poll(() =>
+        page
+          .locator('.badge-person img')
+          .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator('[data-badge-export]')).toBeDisabled();
+    await badgeEditor.locator('[name=enabled]').check();
+    page.once('dialog', (dialog) => dialog.accept());
+    await badgeEditor
+      .getByRole('button', { name: fr ? 'Enregistrer le modèle' : 'Save template', exact: true })
+      .click();
+    await expect(page.locator('[data-badge-export]')).toBeEnabled();
+    const generated = page.waitForResponse((r) => r.url().includes('/api/badges/export'));
+    await page.locator('[data-badge-export]').click();
+    const badgePdf = await generated;
+    expect(badgePdf.status()).toBe(200);
+    expect(badgePdf.headers()['x-badge-count']).toBe('1');
+    expect(badgePdf.headers()['cache-control']).toBe('private, no-store');
+    await expect(page.locator('[data-badge-feedback]')).toContainText(
+      fr ? 'Contrôlez le PDF' : 'Review the PDF',
+    );
+    await page.screenshot({ path: testInfo.outputPath('badges-ui.png'), fullPage: true });
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
   });

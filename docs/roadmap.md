@@ -126,3 +126,7 @@ USER-02 reste BLOCKED sur le support stable Better Auth de comptes réellement s
 ## Consolidation du 4 décembre 2026
 
 QA-04 déployé : isolation du panel par permission explicite et édition sélectionnée. USER-01 : annuaire et fiche privés vérifiés, guide [users.md](users.md) ; CI et déploiement suivis dans progress.md. Comptes sans email bloqués par le contrat Better Auth stable ; OAuth/LFT restent à implémenter, aucun ancien marquage de backlog ne vaut preuve.
+
+## Badge implementation lot
+
+Models, scoped selection, local printable PDFs and optional existing-ticket QR are being validated under an independent closed operator gate. Physical holder dimensions and print/phone recipe remain EXT-05/BADGE-03. See [badges.md](badges.md); deployment evidence is tracked in progress.md.

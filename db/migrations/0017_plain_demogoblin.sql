@@ -1,0 +1,3 @@
+ALTER TABLE "badge_template" ADD COLUMN "logo_media_id" uuid;--> statement-breakpoint
+ALTER TABLE "badge_template" ADD CONSTRAINT "badge_template_logo_media_id_media_asset_id_fk" FOREIGN KEY ("logo_media_id") REFERENCES "public"."media_asset"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "badge_template" ADD CONSTRAINT "badge_template_logo_matches" CHECK (("badge_template"."config"->>'logoMediaId') is not distinct from "badge_template"."logo_media_id"::text);

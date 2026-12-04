@@ -1031,3 +1031,30 @@ export const checkInEvent = pgTable(
     index('checkin_person').on(t.editionId, t.userId, t.createdAt),
   ],
 );
+
+/** Visual badge categories confer no role or admission rights. */
+export const badgeTemplate = pgTable(
+  'badge_template',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    name: text('name').notNull(),
+    logoMediaId: uuid('logo_media_id').references(() => mediaAsset.id),
+    enabled: boolean('enabled').notNull().default(false),
+    revision: integer('revision').notNull().default(0),
+    config: jsonb('config').$type<import('../badges/model').BadgeConfig>().notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('badge_template_edition').on(table.editionId),
+    check('badge_template_revision', sql`${table.revision} >= 0`),
+    check('badge_template_name', sql`char_length(${table.name}) between 1 and 100`),
+    check(
+      'badge_template_logo_matches',
+      sql`(${table.config}->>'logoMediaId') is not distinct from ${table.logoMediaId}::text`,
+    ),
+  ],
+);

@@ -259,7 +259,12 @@ export async function deleteMedia(actor: Principal, id: string) {
     await tx.select().from(s.mediaAsset).where(eq(s.mediaAsset.id, id)).for('update');
     const [ref] = await tx.select().from(s.mediaReference).where(eq(s.mediaReference.mediaId, id));
     const [proof] = await tx.select().from(s.mediaAsset).where(eq(s.mediaAsset.proofId, id));
-    if (ref || proof) throw new AccessError('MEDIA_REFERENCED', 409);
+    const [badge] = await tx
+      .select({ id: s.badgeTemplate.id })
+      .from(s.badgeTemplate)
+      .where(eq(s.badgeTemplate.logoMediaId, id))
+      .limit(1);
+    if (ref || proof || badge) throw new AccessError('MEDIA_REFERENCED', 409);
     await tx.delete(s.mediaAsset).where(eq(s.mediaAsset.id, id));
     await audit(tx, actor, 'media.deleted', id, row.editionId, row.tournamentId);
   });

@@ -16,10 +16,10 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | TODO          |
 | OAUTH-02 | P1       | Sources pseudo/avatar, cache, synchro, panel et erreurs                                               | OAUTH-01, ID-02          | TODO         |
 | OAUTH-03 | P2       | Recette OAuth réelle avec application dev                                                             | OAUTH-01–02, EXT-01      | TODO         |
-| MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | VERIFIED      |
-| BADGE-01 | P1       | Modèles, permissions, sélection et déduplication                                                      | ID-01–02, MEDIA-01       | TODO         |
-| BADGE-02 | P1       | PDF individuel/lot, dimensions, QR facultatif et réimpression                                         | BADGE-01                 | TODO         |
-| BADGE-03 | P2       | Recette papier, dimensions porte-badges et scan                                                       | BADGE-02, EXT-05         | TODO         |
+| MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | DEPLOYED      |
+| BADGE-01 | P1       | Modèles, permissions, sélection et déduplication                                                      | ID-01–02, MEDIA-01       | VERIFIED      |
+| BADGE-02 | P1       | PDF individuel/lot, dimensions, QR facultatif et réimpression                                         | BADGE-01                 | VERIFIED      |
+| BADGE-03 | P2       | Recette papier, dimensions porte-badges et scan                                                       | BADGE-02, EXT-05         | BLOCKED       |
 | FOOD-01  | P1       | CMS menu, variantes, prix indicatifs, stocks, publication                                             | MEDIA-01                 | TODO         |
 | FOOD-02  | P1       | Créneaux, panier, réservation, annulation et concurrence                                              | FOOD-01                  | TODO         |
 | FOOD-03  | P1       | Rôle catering, vue cuisine, retrait idempotent, exports                                               | FOOD-02                  | TODO         |

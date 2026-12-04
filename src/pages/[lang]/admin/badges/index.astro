@@ -1,0 +1,211 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { t, isLanguage } from '../../../../lib/i18n';
+import { accessible } from '../../../../server/cms/service';
+import { authorize } from '../../../../server/services/permissions';
+import { templates } from '../../../../server/badges/service';
+import { getDb } from '../../../../server/db';
+import * as s from '../../../../server/db/schema';
+import { and, eq, isNull, ne, like } from 'drizzle-orm';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+const actor = Astro.locals.principal!;
+let data: any,
+  error = '';
+try {
+  const context = await accessible(actor),
+    editions = context.editions.filter((e) =>
+      context.rights.some(
+        (r) => r.permission === 'badge.read' && (r.scope === 'platform' || r.editionId === e.id),
+      ),
+    );
+  const editionId =
+    Astro.url.searchParams.get('editionId') ||
+    Astro.cookies.get('game-admin-edition')?.value ||
+    editions[0]?.id;
+  if (!editionId) throw Error('NO_SCOPE');
+  const full = context.rights.some(
+    (r) =>
+      r.permission === 'badge.read' &&
+      (r.scope === 'platform' || (r.editionId === editionId && r.scope === 'edition')),
+  );
+  const tournaments = context.tournaments.filter(
+    (tournament) =>
+      tournament.editionId === editionId &&
+      (full ||
+        context.rights.some(
+          (r) => r.permission === 'badge.read' && r.tournamentId === tournament.id,
+        )),
+  );
+  const tournamentId =
+    Astro.url.searchParams.get('tournamentId') || (!full ? tournaments[0]?.id : undefined);
+  const result = await templates(actor, editionId, tournamentId);
+  let manage = false;
+  try {
+    await authorize(actor, 'badge.manage', { editionId });
+    manage = true;
+  } catch {}
+  const media = manage
+    ? await getDb()
+        .select({ id: s.mediaAsset.id, alt: s.mediaAsset.alt })
+        .from(s.mediaAsset)
+        .where(
+          and(
+            eq(s.mediaAsset.editionId, editionId),
+            isNull(s.mediaAsset.tournamentId),
+            ne(s.mediaAsset.category, 'proof'),
+            like(s.mediaAsset.mime, 'image/%'),
+          ),
+        )
+        .limit(200)
+    : [];
+  data = { ...result, editionId, tournamentId, manage, tournaments, full, media };
+} catch {
+  Astro.response.status = 403;
+  error = t(
+    lang,
+    'Accès aux badges refusé ou service indisponible. Vérifiez la MFA et le périmètre.',
+    'Badge access denied or service unavailable. Check MFA and scope.',
+  );
+}
+---
+
+<Layout lang={lang} title={t(lang, 'Badges imprimables', 'Printable badges')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / ADMIN</p>
+    <h1>{t(lang, 'Badges imprimables', 'Printable badges')}</h1>
+    <p>
+      {t(
+        lang,
+        'Modèles et PDF privés. Un badge ne confère aucun rôle ni droit d’entrée.',
+        'Templates and private PDFs. A badge grants no role or admission right.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} permission="badge.read" />
+    {error ? (
+      <p class="notice">{error}</p>
+    ) : (
+      data && (
+        <div data-badges data-seed={JSON.stringify(data)}>
+          <p class="notice">
+            {t(
+              lang,
+              'Imprimer à 100 %, sans ajustement automatique. Les dimensions proposées sont des exemples à valider avec les porte-badges. Les PDF de démonstration sont fictifs.',
+              'Print at 100%, without automatic scaling. Suggested dimensions are examples to validate against badge holders. Demo PDFs are fictional.',
+            )}
+          </p>
+          {!data.operatorEnabled && (
+            <p class="notice">
+              {t(
+                lang,
+                'Exports réels fermés par l’exploitant. Les modèles et aperçus fictifs restent disponibles.',
+                'Real exports are closed by the operator. Templates and fictional previews remain available.',
+              )}
+            </p>
+          )}
+          <div data-badge-editor></div>
+          <h2>{t(lang, 'Sélection des participants', 'Participant selection')}</h2>
+          <form class="admin-form" data-badge-filter>
+            <label>
+              {t(lang, 'Pseudo ou identifiant', 'Nickname or username')}
+              <input name="q" type="search" maxlength="100" />
+            </label>
+            <label>
+              {t(lang, 'Tournoi', 'Tournament')}
+              <select name="tournamentId">
+                {data.full && (
+                  <option value="">{t(lang, 'Toute l’édition', 'Whole edition')}</option>
+                )}
+                {data.tournaments.map((tournament: any) => (
+                  <option value={tournament.id} selected={tournament.id === data.tournamentId}>
+                    {tournament.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(lang, 'Rechercher une équipe', 'Find a team')}
+              <input name="teamSearch" type="search" maxlength="100" />
+            </label>
+            <button class="button small outline" type="button" data-badge-team-search>
+              {t(lang, 'Chercher une équipe', 'Find team')}
+            </button>
+            <p data-badge-team-count></p>
+            <label>
+              {t(lang, 'Équipe (facultatif)', 'Team (optional)')}
+              <select name="teamId">
+                <option value="">{t(lang, 'Toutes', 'All')}</option>
+              </select>
+            </label>
+            <label>
+              {t(lang, 'État de l’inscription GAME', 'GAME registration status')}
+              <select name="state">
+                <option value="">
+                  {t(lang, 'Tous les comptes du périmètre', 'All accounts in scope')}
+                </option>
+                <option value="accepted">{t(lang, 'Acceptée', 'Accepted')}</option>
+                <option value="pending">{t(lang, 'En attente', 'Pending')}</option>
+                <option value="rejected">{t(lang, 'Refusée', 'Rejected')}</option>
+                <option value="cancelled">{t(lang, 'Annulée', 'Cancelled')}</option>
+              </select>
+            </label>
+            <button class="button">
+              {t(lang, 'Rechercher et réinitialiser la sélection', 'Search and reset selection')}
+            </button>
+          </form>
+          <p role="status" data-badge-feedback></p>
+          <div data-badge-people></div>
+          <div class="button-row">
+            <button type="button" class="button small outline" data-badge-prev>
+              {t(lang, 'Précédent', 'Previous')}
+            </button>
+            <p data-badge-page></p>
+            <button type="button" class="button small outline" data-badge-next>
+              {t(lang, 'Suivant', 'Next')}
+            </button>
+          </div>
+          <label>
+            {t(lang, 'PDF par planches ou par badge', 'Sheet or individual PDF')}
+            <select data-badge-mode>
+              <option value="sheet">
+                A4 / {t(lang, 'format du modèle', 'template sheet size')}
+              </option>
+              <option value="individual">
+                {t(lang, 'Une page au format de chaque badge', 'One page at each badge size')}
+              </option>
+            </select>
+          </label>
+          <p data-badge-selected></p>
+          <button class="button" type="button" data-badge-export disabled>
+            {t(lang, 'Générer le PDF de la sélection', 'Generate selected PDF')}
+          </button>
+          <progress
+            data-badge-progress
+            hidden
+            aria-label={t(lang, 'Préparation du PDF', 'Preparing PDF')}
+          ></progress>
+          <p>
+            {t(
+              lang,
+              '200 comptes uniques maximum par fichier. Les recherches ne dévoilent aucune coordonnée. Aucun billet n’est créé, et l’impression n’enregistre aucune présence. Les QR éventuels réutilisent uniquement un billet valide existant et restent soumis aux activations de billetterie.',
+              'Maximum 200 unique accounts per file. Searches disclose no contact details. No ticket is issued and printing records no attendance. Optional QR codes only reuse an existing valid ticket and require ticketing activation.',
+            )}
+          </p>
+          <a class="text-link" href={`/${lang}/account/security/`}>
+            {t(
+              lang,
+              'Réauthentification avant export réel ou modification du modèle',
+              'Reauthenticate before real export or template changes',
+            )}
+          </a>
+        </div>
+      )
+    )}
+  </section>
+</Layout>
+<script>
+  import '../../../../scripts/badges';
+</script>

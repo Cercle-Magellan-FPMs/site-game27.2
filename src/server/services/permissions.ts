@@ -175,6 +175,8 @@ export async function ensureTournamentRole(
       'entry.export',
       'participant.communicate',
       'operations.read',
+      'badge.read',
+      'badge.export',
     ]) {
       const [permission] = await tx
         .select()

@@ -28,6 +28,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run fonts:prepare
       - run: npm run check
       - run: npm test
       - name: Install backup test clients

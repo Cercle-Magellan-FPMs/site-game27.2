@@ -1,3 +1,10 @@
+import * as badges from '../../src/server/badges/service';
+import { badgeConfig } from '../../src/server/badges/model';
+import { renderBadges } from '../../src/server/badges/pdf';
+import { POST as badgePost } from '../../src/pages/api/badges/[action]';
+import { writeFile as fsWrite } from 'node:fs/promises';
+const pdfBin = (name: string) =>
+  process.env.PDF_BIN_DIR ? join(process.env.PDF_BIN_DIR, name) : name;
 import { userRecord, adminUpdateProfile } from '../../src/server/services/user-record';
 import { queryUsers } from '../../src/server/services/user-directory';
 import { GET as playersGet } from '../../src/pages/api/players';
@@ -43,7 +50,7 @@ import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
 import { generateSync } from 'otplib';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, inArray } from 'drizzle-orm';
 import { getDb, getPool, closePool } from '../../src/server/db';
 import * as s from '../../src/server/db/schema';
 import { createAuth, tokenHash } from '../../src/server/auth';
@@ -903,27 +910,40 @@ describe('native authentication with real PostgreSQL and SMTP', () => {
       name: 'Catalogue fixture ' + i,
       confirmed: false,
     }));
-    await getDb().insert(s.tournament).values(tournaments);
-    await getDb()
-      .insert(s.roleDefinition)
-      .values(
-        tournaments.map((t, i) => ({
-          id: randomUUID(),
-          name: 'resp-tournament-catalogue-' + i,
-          scope: 'tournament' as const,
-          tournamentId: t.id,
-          administrative: true,
-        })),
-      );
-    const all = await userRecord(r.p, { userId: target.p.user.id });
-    expect(all.roleOptionsHasMore).toBe(true);
-    expect(all.roleOptions.length).toBe(500);
-    expect(all.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
-    const scoped = await userRecord(r.p, { userId: target.p.user.id, editionId });
-    expect(
-      scoped.roleOptions.every((role) => !role.tournamentId || role.editionId === editionId),
-    ).toBe(true);
-    expect(scoped.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
+    try {
+      await getDb().insert(s.tournament).values(tournaments);
+      await getDb()
+        .insert(s.roleDefinition)
+        .values(
+          tournaments.map((t, i) => ({
+            id: randomUUID(),
+            name: 'resp-tournament-catalogue-' + i + '-' + t.id,
+            scope: 'tournament' as const,
+            tournamentId: t.id,
+            administrative: true,
+          })),
+        );
+      const all = await userRecord(r.p, { userId: target.p.user.id });
+      expect(all.roleOptionsHasMore).toBe(true);
+      expect(all.roleOptions.length).toBe(500);
+      expect(all.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
+      const scoped = await userRecord(r.p, { userId: target.p.user.id, editionId });
+      expect(
+        scoped.roleOptions.every((role) => !role.tournamentId || role.editionId === editionId),
+      ).toBe(true);
+      expect(scoped.roleOptions.some((role) => role.id === baseRoles.comitee)).toBe(true);
+    } finally {
+      await getDb()
+        .delete(s.roleDefinition)
+        .where(
+          inArray(
+            s.roleDefinition.tournamentId,
+            tournaments.map((t) => t.id),
+          ),
+        );
+      await getDb().delete(s.tournament).where(eq(s.tournament.editionId, otherId));
+      await getDb().delete(s.edition).where(eq(s.edition.id, otherId));
+    }
   });
   it('updates optional international profile and revokes sessions', async () => {
     const a = await account();
@@ -3595,5 +3615,395 @@ describe('Phase 5 immutable finances, individual tickets and scoped admission', 
     expect((await finance5.balance(getDb(), (await order5(sub.p.user.id, e.id)).id)).dueCents).toBe(
       200,
     );
+  });
+});
+
+describe('badge templates, printing and scoped HTTP', () => {
+  beforeEach(() => {
+    process.env.BADGE_EXPORTS_ENABLED = 'false';
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'true';
+  });
+  afterEach(() => {
+    process.env.BADGE_EXPORTS_ENABLED = 'false';
+    process.env.EVENT_REGISTRATIONS_ENABLED = 'false';
+    process.env.PAYMENTS_ENABLED = 'false';
+    process.env.TICKETING_ENABLED = 'false';
+  });
+  async function http(c: Client, action: string, value: unknown, foreign = false) {
+    const headers = c.headers();
+    if (foreign) headers.set('Origin', 'https://foreign.example.invalid');
+    const req = new Request(origin + '/api/badges/' + action, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(value),
+    });
+    return badgePost({ request: req, params: { action }, url: new URL(req.url) } as never);
+  }
+  it('saves optimistic templates and rejects cross-edition UUIDs, CSRF, extra roles and stale edits', async () => {
+    const r = await root(),
+      c = await account(),
+      e = await fixtureEdition(r),
+      other = await fixtureEdition(r);
+    await enableMfa(c.c);
+    c.p = await c.c.principal();
+    await assignRole(r.p, { userId: c.p.user.id, roleId: baseRoles.comitee, editionId: e.id });
+    const template = await badges.saveTemplate(c.p, {
+      editionId: e.id,
+      data: { name: 'Fictional template', config: {} },
+    });
+    expect(template.enabled).toBe(false);
+    expect(template.config.includeNames).toBe(false);
+    const edits = await Promise.allSettled(
+      [1, 2].map((n) =>
+        badges.saveTemplate(c.p, {
+          editionId: e.id,
+          id: template.id,
+          revision: 0,
+          data: { name: 'Concurrent ' + n, config: {} },
+        }),
+      ),
+    );
+    expect(edits.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    await expect(
+      badges.saveTemplate(c.p, {
+        editionId: other.id,
+        id: template.id,
+        revision: 0,
+        data: { name: 'Forged', config: {} },
+      }),
+    ).rejects.toThrow('FORBIDDEN');
+    expect(
+      (await http(c.c, 'save', { editionId: other.id, data: { name: 'Forged', config: {} } }))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await http(c.c, 'save', {
+          editionId: e.id,
+          data: { name: 'Injected', role: 'superadmin', config: {} },
+        })
+      ).status,
+    ).toBe(400);
+    expect((await http(c.c, 'selection', { editionId: e.id }, true)).status).toBe(403);
+    const anon = await http(new Client(), 'selection', { editionId: e.id });
+    expect(anon.status).toBe(401);
+    expect(anon.headers.get('cache-control')).toBe('private, no-store');
+    const [assignment] = await getDb()
+      .select()
+      .from(s.roleAssignment)
+      .where(and(eq(s.roleAssignment.userId, c.p.user.id), eq(s.roleAssignment.editionId, e.id)));
+    await removeRole(r.p, assignment.id);
+    await expect(badges.templates(c.p, e.id)).rejects.toThrow('FORBIDDEN');
+  });
+  it('keeps selection minimal, confines tournament managers, and distinguishes team lookup scopes', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      other = await openEdition4(r),
+      t = await openTournament4(r, e),
+      t2 = await openTournament4(r, e),
+      a = await registered4(e),
+      outsider = await registered4(other),
+      manager = await account();
+    const entry = await solo4(a, t);
+    await entries4.submitEntry(a.p, entry.id);
+    await manager.c.account('profile', {
+      firstName: 'Fictional',
+      lastName: 'Manager',
+      nickname: 'Private manager',
+      username: 'badge_manager',
+      language: 'fr',
+    });
+    await enableMfa(manager.c);
+    manager.p = await manager.c.principal();
+    const role = await ensureTournamentRole(t.id);
+    await assignRole(r.p, {
+      userId: manager.p.user.id,
+      roleId: role.id,
+      editionId: e.id,
+      tournamentId: t.id,
+    });
+    const minimal = await badges.badgeSelection(manager.p, { editionId: e.id, tournamentId: t.id });
+    expect(minimal.rows.some((u) => u.id === a.p.user.id)).toBe(true);
+    expect(minimal.rows.some((u) => u.id === outsider.p.user.id)).toBe(false);
+    expect(JSON.stringify(minimal)).not.toContain(a.email);
+    expect(JSON.stringify(minimal)).not.toContain('firstName');
+    expect(JSON.stringify(minimal)).not.toContain('phone');
+    await expect(
+      badges.badgeSelection(manager.p, { editionId: e.id, tournamentId: t2.id }),
+    ).rejects.toThrow('FORBIDDEN');
+    expect(
+      (await http(manager.c, 'selection', { editionId: other.id, tournamentId: t.id })).status,
+    ).toBe(403);
+    await expect(
+      badges.saveTemplate(manager.p, { editionId: e.id, data: { name: 'Escalation', config: {} } }),
+    ).rejects.toThrow('FORBIDDEN');
+    const team = await teams4.createTeam(a.p, e.id, 'Badge Fixture');
+    expect(
+      (await badges.badgeTeams(r.p, { editionId: e.id, q: 'Badge Fixture' })).rows.map((x) => x.id),
+    ).toContain(team.id);
+    await expect(
+      badges.badgeSelection(manager.p, { editionId: e.id, tournamentId: t.id, teamId: team.id }),
+    ).rejects.toThrow('INVALID_SCOPE');
+  });
+  it('keeps real exports closed, allows fictional previews, deduplicates selected accounts and does not change finance/admission/roles', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      other = await account();
+    const tpl = await badges.saveTemplate(r.p, {
+      editionId: e.id,
+      data: { name: 'Fictional player', enabled: true, config: {} },
+    });
+    const request = {
+      templateId: tpl.id,
+      userIds: [a.p.user.id, a.p.user.id],
+      language: 'fr',
+      mode: 'sheet',
+    };
+    await expect(badges.exportBadges(r.p, request)).rejects.toThrow('BADGE_EXPORTS_DISABLED');
+    const preview = await http(r.c, 'sample', { editionId: e.id, config: {}, language: 'en' });
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get('content-type')).toBe('application/pdf');
+    expect(preview.headers.get('cache-control')).toBe('private, no-store');
+    expect(
+      Buffer.from(await preview.arrayBuffer())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
+    process.env.BADGE_EXPORTS_ENABLED = 'true';
+    await expect(
+      badges.exportBadges(r.p, { ...request, userIds: [other.p.user.id] }),
+    ).rejects.toThrow('INVALID_BADGE_SELECTION');
+    const avatarBytes = await sharp({
+      create: { width: 32, height: 32, channels: 3, background: '#52dfae' },
+    })
+      .png()
+      .toBuffer();
+    await (
+      await import('../../src/server/services/avatar')
+    ).replaceAvatar(a.p.user.id, avatarBytes, { x: 0.5, y: 0.5, zoom: 1 });
+    const before = await getPool().query(
+      'select (select count(*) from payment_transaction)::int payments,(select count(*) from ticket)::int tickets,(select count(*) from check_in_event)::int arrivals,(select count(*) from role_assignment)::int roles',
+    );
+    const output = await http(r.c, 'export', request);
+    expect(output.status).toBe(200);
+    expect(output.headers.get('x-badge-count')).toBe('1');
+    const pdfPath = join(cmsFolder, 'badge-avatar.pdf');
+    await fsWrite(pdfPath, Buffer.from(await output.arrayBuffer()));
+    expect(execFileSync(pdfBin('pdfimages'), ['-list', pdfPath], { encoding: 'utf8' })).toMatch(
+      /\d+\s+\d+\s+image\s+256\s+256/,
+    );
+
+    const after = await getPool().query(
+      'select (select count(*) from payment_transaction)::int payments,(select count(*) from ticket)::int tickets,(select count(*) from check_in_event)::int arrivals,(select count(*) from role_assignment)::int roles',
+    );
+    expect(after.rows).toEqual(before.rows);
+    const [audit] = await getDb()
+      .select()
+      .from(s.auditEvent)
+      .where(eq(s.auditEvent.action, 'badge.exported'));
+    expect(audit.editionId).toBe(e.id);
+    expect(audit.reason).toBe('count=1;pages=1');
+    expect(JSON.stringify(audit)).not.toContain(a.email);
+    const noMfa = { ...r.p, session: { ...r.p.session, mfaVerifiedAt: null } };
+    await expect(badges.exportBadges(noMfa, request)).rejects.toThrow('MFA_REQUIRED');
+  });
+  it('protects template logo references and requires publication rights for real printing', async () => {
+    const r = await root(),
+      e = await openEdition4(r),
+      a = await registered4(e),
+      other = await fixtureEdition(r);
+    const bytes = await sharp({
+      create: { width: 24, height: 24, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    const asset = await cmsMedia.uploadMedia(r.p, {
+      editionId: e.id,
+      alt: { fr: 'Logo fictif', en: 'Fictional logo' },
+      category: 'logo',
+      bytes,
+    });
+    const template = await badges.saveTemplate(r.p, {
+      editionId: e.id,
+      data: { name: 'Logo template', enabled: true, config: { logoMediaId: asset.id } },
+    });
+    await expect(cmsMedia.deleteMedia(r.p, asset.id)).rejects.toThrow('MEDIA_REFERENCED');
+    await expect(
+      badges.saveTemplate(r.p, {
+        editionId: other.id,
+        data: { name: 'Foreign logo', config: { logoMediaId: asset.id } },
+      }),
+    ).rejects.toThrow('INVALID_MEDIA');
+    process.env.BADGE_EXPORTS_ENABLED = 'true';
+    const input = {
+      templateId: template.id,
+      userIds: [a.p.user.id],
+      language: 'en',
+      mode: 'individual',
+    };
+    await expect(badges.exportBadges(r.p, input)).rejects.toThrow('MEDIA_RIGHTS_REQUIRED');
+    await cmsMedia.publishMedia(r.p, asset.id, {
+      alt: { fr: 'Logo fictif', en: 'Fictional logo' },
+      public: true,
+      rightsReference: 'Fictional operator-owned fixture',
+    });
+    expect((await badges.exportBadges(r.p, input)).count).toBe(1);
+    await badges.deleteTemplate(r.p, {
+      editionId: e.id,
+      id: template.id,
+      revision: template.revision,
+    });
+    await cmsMedia.deleteMedia(r.p, asset.id);
+  });
+  it('prints only an existing live ticket QR, decodes it from the PDF and honours revocation without issuing or checking in', async () => {
+    process.env.PAYMENTS_ENABLED = 'true';
+    process.env.TICKETING_ENABLED = 'true';
+    process.env.BADGE_EXPORTS_ENABLED = 'true';
+    const { r, e } = await setup5(),
+      a = await registered4(e);
+    await paid5(r, e, a);
+    const issued = await ticket5.issueTicket(a.p, e.id);
+    const template = await badges.saveTemplate(r.p, {
+      editionId: e.id,
+      data: { name: 'Fictional QR template', enabled: true, config: { includeQr: true } },
+    });
+    const token = await ticket5.ticketTokenForBadge(r.p, e.id, a.p.user.id);
+    expect(token).toBeTruthy();
+    const output = await badges.exportBadges(r.p, {
+      templateId: template.id,
+      userIds: [a.p.user.id],
+      language: 'en',
+      mode: 'individual',
+    });
+    const folder = await mkdtemp(join(tmpdir(), 'game-badge-qr-'));
+    try {
+      const file = join(folder, 'badge.pdf'),
+        prefix = join(folder, 'badge');
+      await fsWrite(file, output.bytes);
+      execFileSync(pdfBin('pdftoppm'), ['-r', '300', '-png', '-singlefile', file, prefix]);
+      const pixels = 300 / 25.4,
+        qr = await sharp(prefix + '.png')
+          .extract({
+            left: Math.round(61 * pixels),
+            top: Math.round(31 * pixels),
+            width: Math.floor(20 * pixels),
+            height: Math.floor(20 * pixels),
+          })
+          .greyscale()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+      const { QRCodeReader, BinaryBitmap, HybridBinarizer, RGBLuminanceSource } =
+        await import('@zxing/library');
+      const decoded = new QRCodeReader()
+        .decode(
+          new BinaryBitmap(
+            new HybridBinarizer(
+              new RGBLuminanceSource(new Uint8ClampedArray(qr.data), qr.info.width, qr.info.height),
+            ),
+          ),
+        )
+        .getText();
+      expect(decoded).toBe(token);
+      expect(await getDb().select().from(s.ticket)).toHaveLength(1);
+      expect(await getDb().select().from(s.checkInEvent)).toHaveLength(0);
+      await ticket5.revokeTicket(r.p, e.id, issued.id, 'Fictional badge QR revocation test');
+      expect(await ticket5.ticketTokenForBadge(r.p, e.id, a.p.user.id)).toBeUndefined();
+      expect((await ticket5.inspectTicket(r.p, e.id, decoded)).eligibility.code).toBe(
+        'TICKET_REVOKED',
+      );
+      process.env.TICKETING_ENABLED = 'false';
+      expect(await ticket5.ticketTokenForBadge(r.p, e.id, a.p.user.id)).toBeUndefined();
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+  it('produces exact physical dimensions, pagination, embedded international text, and fails safely on unsupported scripts/overflow', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'game-badge-pdf-'));
+    try {
+      const names = [
+        'Fictional Example',
+        'Fixture With A Long International Nickname',
+        'Αλέξανδρος',
+        'Иван',
+        '山田太郎',
+        '김민수',
+        'محمد علي',
+        'محمد 42 علي',
+        'Mixed Example',
+        '\u0916\u093f\u0932\u093e\u0921\u093c\u0940',
+        '\u05e9\u05d7\u05e7\u05df \u05d3\u05d5\u05d2\u05de\u05d4',
+        'Fixture \u{1f3ae}\u{1f680}',
+        'Fixture \u{1f469}\u200d\u{1f4bb}',
+      ];
+      const config = badgeConfig.parse({}),
+        people = names.map((nickname, i) => ({
+          id: String(i),
+          nickname,
+          username: 'fixture_' + i,
+          tournaments: [],
+        }));
+      const pdf = await renderBadges({
+        config,
+        edition: { name: 'GAME TEST', dates: '5-7 March 2028' },
+        people,
+        language: 'en',
+        mode: 'sheet',
+      });
+      expect(pdf.pages).toBe(2);
+      expect(pdf.count).toBe(13);
+      expect(pdf.warnings).toEqual([]);
+      const file = join(dir, 'sheet.pdf');
+      await fsWrite(file, pdf.bytes);
+      const info = execFileSync(pdfBin('pdfinfo'), [file], { encoding: 'utf8' });
+      expect(info).toMatch(/Pages:\s+2/);
+      expect(info).toMatch(/Page size:\s+595\.\d+ x 841\.\d+ pts/);
+      expect(info).toMatch(/JavaScript:\s+no/);
+      const content = execFileSync(pdfBin('pdftotext'), ['-layout', file, '-'], {
+        encoding: 'utf8',
+      }).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+      for (const text of ['Fictional Example', '山田太郎', '김민수', 'محمد علي'])
+        expect(content).toContain(text);
+      const one = await renderBadges({
+        config,
+        edition: { name: 'GAME TEST', dates: '2028' },
+        people: [people[0], people[0]],
+        language: 'fr',
+        mode: 'individual',
+      });
+      expect(one.count).toBe(1);
+      const single = join(dir, 'single.pdf');
+      await fsWrite(single, one.bytes);
+      const singleInfo = execFileSync(pdfBin('pdfinfo'), [single], { encoding: 'utf8' });
+      const size = singleInfo.match(/Page size:\s+([\d.]+) x ([\d.]+)/)!;
+      expect((Number(size[1]) * 25.4) / 72).toBeCloseTo(85, 2);
+      expect((Number(size[2]) * 25.4) / 72).toBeCloseTo(55, 2);
+      await expect(
+        renderBadges({
+          config,
+          edition: { name: 'GAME TEST', dates: '2028' },
+          people: [{ id: 'unknown', nickname: String.fromCodePoint(0x10ffff), tournaments: [] }],
+          language: 'en',
+          mode: 'sheet',
+        }),
+      ).rejects.toThrow('BADGE_UNSUPPORTED_CHARACTERS');
+      await expect(
+        renderBadges({
+          config,
+          edition: { name: 'GAME TEST', dates: '2028' },
+          people: [
+            {
+              id: 'overflow',
+              nickname: 'Fixture',
+              tournaments: Array(40).fill('Very long fictional tournament name'),
+            },
+          ],
+          language: 'en',
+          mode: 'sheet',
+        }),
+      ).rejects.toThrow('BADGE_CONTENT_OVERFLOW');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
