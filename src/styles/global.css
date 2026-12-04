@@ -1461,4 +1461,139 @@ button[aria-busy='true']::before {
   flex: none;
   margin: 0;
 }
-.badge-editor input[type=color] { appearance:auto; min-height:2.75rem; padding:0.25rem; }
+.badge-editor input[type='color'] {
+  appearance: auto;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+}
+
+/* Catering shares the existing cards/forms and keeps action feedback close to its controls. */
+.food-fields {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+.food-fields fieldset {
+  min-width: 0;
+  border: 1px solid var(--primary);
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.food-fields input,
+.food-fields select,
+.food-fields textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.food-actions {
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 3;
+  background: #00040b;
+  border: 1px solid #42e1dd;
+  padding: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.food-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+.food-order {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.food-order input[type='checkbox'],
+.food-fields input[type='checkbox'] {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+[data-food-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-block: 1rem;
+}
+[data-food-actions] label {
+  max-width: 28rem;
+}
+.food-order,
+.food-product {
+  border: 1px solid var(--border);
+  padding: 1.25rem;
+  background: var(--surface);
+}
+.food-order h2,
+.food-order h3,
+.food-product h3,
+[data-food-totals] h2,
+[data-food-cart] h2 {
+  font-size: 1.3rem;
+  line-height: 1.4;
+  margin-block: 0.5rem;
+}
+[data-food-totals] {
+  margin-block: 1.5rem;
+}
+.food-avatar {
+  float: right;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.food-product > img {
+  max-width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+.food-filters label:has(input[type='checkbox']),
+[data-food-actions] label:has(input[type='checkbox']),
+.food-order label:has(input[type='checkbox']),
+.food-fields label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: flex-start;
+}
+.food-filters input[type='checkbox'],
+[data-food-actions] input[type='checkbox'],
+.food-order input[type='checkbox'],
+.food-fields input[type='checkbox'] {
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0;
+  flex: 0 0 1.4rem;
+  accent-color: #42e1dd;
+  order: -1;
+}
+[data-food-actions] > label:has(input:not([type='checkbox'])) {
+  display: grid;
+  gap: 0.5rem;
+  min-width: min(100%, 18rem);
+}
+[data-food-actions] input:not([type='checkbox']) {
+  min-height: 3rem;
+  background: var(--surface);
+  color: var(--paper);
+  border: 1px solid var(--border);
+  padding: 0.6rem;
+  width: 100%;
+}
+[data-food-own] .food-order > button,
+[data-food-orders] .food-order > button {
+  margin: 0.4rem 0.6rem 0.4rem 0;
+}
+.food-filters label:has(input[type='checkbox']),
+[data-food-actions] label:has(input[type='checkbox']),
+.food-order label:has(input[type='checkbox']),
+.food-fields label:has(input[type='checkbox']) {
+  min-height: 44px;
+}
+.food-product,
+[data-food-cart] {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

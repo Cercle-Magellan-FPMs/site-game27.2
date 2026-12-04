@@ -1,3 +1,9 @@
+import * as foodMedia from '../../src/server/catering/media';
+import * as foodCatalogue from '../../src/server/catering/catalogue';
+import * as foodOrders from '../../src/server/catering/reservations';
+import * as foodRead from '../../src/server/catering/read';
+import { cateringRole } from '../../src/server/catering/permissions';
+import { GET as foodGet, POST as foodPost } from '../../src/pages/api/catering/[action]';
 import * as badges from '../../src/server/badges/service';
 import { badgeConfig } from '../../src/server/badges/model';
 import { renderBadges } from '../../src/server/badges/pdf';
@@ -228,7 +234,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await getPool().query(
-    'TRUNCATE app_user, audit_event, auth_verification, auth_rate_limit, cms_resource, cms_route, cms_import, media_asset, media_reference, site_settings, form_version CASCADE',
+    'TRUNCATE food_configuration, food_category, food_product, food_slot, app_user, audit_event, auth_verification, auth_rate_limit, cms_resource, cms_route, cms_import, media_asset, media_reference, site_settings, form_version CASCADE',
   );
   await getDb().transaction(importCms);
   mails.length = 0;
@@ -4005,5 +4011,732 @@ describe('badge templates, printing and scoped HTTP', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+async function foodFixture(options: { stock?: number; capacity?: number } = {}) {
+  const r = await root(),
+    edition = await fixtureEdition(r, true);
+  Object.assign(process.env, {
+    FOOD_MENU_ENABLED: 'true',
+    FOOD_RESERVATIONS_ENABLED: 'true',
+    FOOD_KITCHEN_ENABLED: 'true',
+  });
+  const config = await foodCatalogue.saveFoodConfiguration(r.p, {
+    editionId: edition.id,
+    revision: 0,
+    publish: true,
+    data: {
+      menuPublished: true,
+      reservationsEnabled: true,
+      kitchenEnabled: true,
+      eligibility: 'verified-account',
+    },
+  });
+  const category = await foodCatalogue.saveFoodCategory(r.p, {
+    editionId: edition.id,
+    publish: true,
+    data: { title: { fr: 'Catégorie fictive', en: 'Fictional category' } },
+  });
+  const start = new Date(Date.now() + 86400000).toISOString(),
+    end = new Date(Date.now() + 88200000).toISOString();
+  const slot = await foodCatalogue.saveFoodSlot(r.p, {
+    editionId: edition.id,
+    data: {
+      label: { fr: 'Créneau fictif', en: 'Fictional slot' },
+      startsAt: start,
+      endsAt: end,
+      status: 'open',
+      capacityMode: 'limited',
+      capacityOrders: options.capacity ?? 10,
+    },
+  });
+  const product = await foodCatalogue.saveFoodProduct(r.p, {
+    editionId: edition.id,
+    publish: true,
+    data: {
+      title: { fr: 'Produit fictif', en: 'Fictional product' },
+      categoryId: category.id,
+      allergensConfirmed: true,
+      stockMode: 'limited',
+      stockTotal: options.stock ?? 10,
+      allSlots: true,
+      available: true,
+      indicativePriceCents: 321,
+    },
+  });
+  const input = (key: string = randomUUID(), quantity = 1) => ({
+    editionId: edition.id,
+    slotId: slot.id,
+    lines: [{ productId: product.id, productVersion: product.publishedVersion, quantity }],
+    idempotencyKey: key,
+  });
+  return { r, edition, config, category, slot, product, input };
+}
+async function foodHttp(c: Client, action: string, input: unknown) {
+  const request = new Request(origin + '/api/catering/' + action, {
+    method: 'POST',
+    headers: c.headers(),
+    body: JSON.stringify(input),
+  });
+  return foodPost({ request, url: new URL(request.url), params: { action } } as never);
+}
+describe('catering reservations isolated from financial obligations', () => {
+  it('separates drafts/publication, checks revisions and keeps the menu closed behind the independent gate', async () => {
+    const f = await foodFixture();
+    expect((await foodCatalogue.publicFoodMenu(f.edition.id)).products[0].title.fr).toBe(
+      'Produit fictif',
+    );
+    const modified = await foodCatalogue.saveFoodProduct(f.r.p, {
+      editionId: f.edition.id,
+      id: f.product.id,
+      revision: f.product.revision,
+      data: { ...f.product.draft, title: { fr: 'Brouillon privé', en: '' } },
+    });
+    expect((await foodCatalogue.publicFoodMenu(f.edition.id)).products[0].title.fr).toBe(
+      'Produit fictif',
+    );
+    await expect(
+      foodCatalogue.saveFoodProduct(f.r.p, {
+        editionId: f.edition.id,
+        id: f.product.id,
+        revision: f.product.revision,
+        data: f.product.draft,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(
+      foodCatalogue.saveFoodProduct(f.r.p, {
+        editionId: f.edition.id,
+        id: modified.id,
+        revision: modified.revision,
+        publish: true,
+        data: modified.draft,
+      }),
+    ).rejects.toThrow('FOOD_REVIEW_REQUIRED');
+    process.env.FOOD_MENU_ENABLED = 'false';
+    expect((await foodCatalogue.publicFoodMenu(f.edition.id)).closed).toBe(true);
+    expect((await getDb().select().from(s.foodProduct)).length).toBe(1);
+  });
+  it('serialises the last portion across independent connections and supports replay without a duplicate notification', async () => {
+    const f = await foodFixture({ stock: 1 }),
+      a = await account(),
+      b = await account(),
+      key = randomUUID();
+    const results = await Promise.allSettled([
+      foodOrders.reserveFood(a.p, f.input(key)),
+      foodOrders.reserveFood(b.p, f.input()),
+    ]);
+    expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((x) => x.status === 'rejected')).toHaveLength(1);
+    const winner = results[0].status === 'fulfilled' ? a : b;
+    const row = (await foodOrders.ownFoodOrders(winner.p, f.edition.id))[0];
+    const stored = (
+      await getDb().select().from(s.foodReservation).where(eq(s.foodReservation.id, row.id))
+    )[0];
+    const again = await foodOrders.reserveFood(winner.p, f.input(stored.idempotencyKey));
+    expect(again.id).toBe(row.id);
+    expect(
+      await getDb().select().from(s.notification).where(eq(s.notification.kind, 'food-reserved')),
+    ).toHaveLength(1);
+    await expect(
+      foodOrders.reserveFood(winner.p, { ...f.input(stored.idempotencyKey), note: 'Changed' }),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
+    await expect(
+      foodCatalogue.saveFoodProduct(f.r.p, {
+        editionId: f.edition.id,
+        id: f.product.id,
+        revision: f.product.revision,
+        publish: true,
+        data: { ...f.product.draft, stockTotal: 0 },
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_STOCK_BELOW_RESERVED' });
+  });
+  it('serialises the last slot, releases capacity on owner cancellation and rejects foreign UUID changes', async () => {
+    const f = await foodFixture({ capacity: 1 }),
+      a = await account(),
+      b = await account();
+    const result = await Promise.allSettled([
+      foodOrders.reserveFood(a.p, f.input()),
+      foodOrders.reserveFood(b.p, f.input()),
+    ]);
+    expect(result.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const winner = result[0].status === 'fulfilled' ? a : b,
+      loser = winner === a ? b : a;
+    const row = (await foodOrders.ownFoodOrders(winner.p, f.edition.id))[0];
+    await expect(
+      foodOrders.cancelFood(loser.p, {
+        editionId: f.edition.id,
+        id: row.id,
+        revision: row.revision,
+        commandKey: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const cancelled = await foodOrders.cancelFood(winner.p, {
+      editionId: f.edition.id,
+      id: row.id,
+      revision: row.revision,
+      commandKey: randomUUID(),
+    });
+    expect(cancelled.state).toBe('cancelled');
+    expect((await foodOrders.reserveFood(loser.p, f.input())).state).toBe('reserved');
+    const another = await foodOrders.ownFoodOrders(loser.p, f.edition.id);
+    expect(another).toHaveLength(1);
+    await expect(
+      foodCatalogue.saveFoodSlot(f.r.p, {
+        editionId: f.edition.id,
+        id: f.slot.id,
+        revision: f.slot.revision,
+        data: { ...f.slot.data, capacityPortions: 1 },
+      }),
+    ).resolves.toBeTruthy();
+  });
+  it('preserves snapshots, enforces product version and validates eligibility without creating any financial entry', async () => {
+    const f = await foodFixture(),
+      a = await account();
+    const tables = [
+      'financial_order',
+      'order_item',
+      'payment_transaction',
+      'payment_allocation',
+      'refund',
+      'financial_adjustment',
+      'ticket',
+      'check_in_event',
+    ];
+    const before = await Promise.all(
+      tables.map((t) =>
+        getPool()
+          .query('select count(*)::integer as n from ' + t)
+          .then((r) => r.rows[0].n),
+      ),
+    );
+    const reserved = await foodOrders.reserveFood(a.p, f.input());
+    const edited = await foodCatalogue.saveFoodProduct(f.r.p, {
+      editionId: f.edition.id,
+      id: f.product.id,
+      revision: f.product.revision,
+      publish: true,
+      data: { ...f.product.draft, indicativePriceCents: 999 },
+    });
+    expect(edited.publishedVersion).toBe(2);
+    expect(
+      (await foodOrders.ownFoodOrders(a.p, f.edition.id))[0].lines[0].snapshot
+        .indicativeUnitPriceCents,
+    ).toBe(321);
+    await expect(foodOrders.reserveFood(a.p, f.input())).rejects.toMatchObject({
+      code: 'FOOD_PRODUCT_UNAVAILABLE',
+    });
+    await foodCatalogue.saveFoodConfiguration(f.r.p, {
+      editionId: f.edition.id,
+      revision: f.config.revision,
+      publish: true,
+      data: { ...f.config.draft, eligibility: 'accepted-event-registration' },
+    });
+    await expect(
+      foodOrders.reserveFood(a.p, {
+        ...f.input(),
+        lines: [{ productId: f.product.id, productVersion: 2, quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_ELIGIBILITY_REQUIRED' });
+    const after = await Promise.all(
+      tables.map((t) =>
+        getPool()
+          .query('select count(*)::integer as n from ' + t)
+          .then((r) => r.rows[0].n),
+      ),
+    );
+    expect(after).toEqual(before);
+    expect(reserved.reference).toMatch(/^R-(?:[A-F0-9]{4}-){2}[A-F0-9]{4}$/);
+  });
+  it('confirms drafts, modifies quantities transactionally and rejects capacity reductions below portions', async () => {
+    const f = await foodFixture(),
+      a = await account();
+    const draft = await foodOrders.reserveFood(a.p, f.input(), true);
+    expect(draft.state).toBe('draft');
+    const update = {
+      ...f.input(),
+      id: draft.id,
+      revision: draft.revision,
+      commandKey: randomUUID(),
+      lines: [{ productId: f.product.id, productVersion: 1, quantity: 3 }],
+    };
+    delete (update as Partial<typeof update>).idempotencyKey;
+    const confirmed = await foodOrders.modifyFood(a.p, update);
+    expect(confirmed.state).toBe('reserved');
+    expect(confirmed.lines[0].quantity).toBe(3);
+    expect((await foodOrders.modifyFood(a.p, update)).id).toBe(confirmed.id);
+    await expect(
+      foodCatalogue.saveFoodSlot(f.r.p, {
+        editionId: f.edition.id,
+        id: f.slot.id,
+        revision: f.slot.revision,
+        data: { ...f.slot.data, capacityPortions: 2 },
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_CAPACITY_BELOW_RESERVED' });
+    await expect(
+      foodCatalogue.saveFoodSlot(f.r.p, {
+        editionId: f.edition.id,
+        id: f.slot.id,
+        revision: f.slot.revision,
+        data: {
+          ...f.slot.data,
+          startsAt: new Date(Date.now() + 90000000).toISOString(),
+          endsAt: new Date(Date.now() + 92000000).toISOString(),
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_SLOT_HAS_RESERVATIONS' });
+  });
+  it('requires scoped effective MFA, atomically prepares bulk commands and makes collection idempotent', async () => {
+    const f = await foodFixture(),
+      staff = await account(),
+      a = await account();
+    await enableMfa(staff.c);
+    staff.p = await staff.c.principal();
+    await assignRole(f.r.p, {
+      userId: staff.p.user.id,
+      roleId: cateringRole,
+      editionId: f.edition.id,
+    });
+    await expect(
+      authorize(staff.p, 'finance.read', { editionId: f.edition.id }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(authorize(staff.p, 'users.manage')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      foodCatalogue.foodConfiguration(
+        { ...staff.p, session: { ...staff.p.session, mfaVerifiedAt: null } },
+        f.edition.id,
+      ),
+    ).rejects.toMatchObject({ code: 'MFA_REQUIRED' });
+    const row = await foodOrders.reserveFood(a.p, f.input()),
+      base = {
+        editionId: f.edition.id,
+        rows: [{ id: row.id, revision: 0 }],
+        commandKey: randomUUID(),
+      };
+    await expect(
+      foodOrders.kitchenCommand(staff.p, { ...base, action: 'ready' }),
+    ).rejects.toMatchObject({ code: 'FOOD_INVALID_TRANSITION' });
+    const prepared = await foodOrders.kitchenCommand(staff.p, { ...base, action: 'prepare' });
+    expect(prepared[0].state).toBe('preparing');
+    await expect(
+      foodOrders.cancelFood(a.p, {
+        editionId: f.edition.id,
+        id: row.id,
+        revision: 1,
+        commandKey: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_CHANGE_CLOSED' });
+    await foodOrders.kitchenCommand(staff.p, {
+      ...base,
+      rows: [{ id: row.id, revision: 1 }],
+      commandKey: randomUUID(),
+      action: 'ready',
+    });
+    const pickup = {
+      ...base,
+      rows: [{ id: row.id, revision: 2 }],
+      commandKey: randomUUID(),
+      action: 'collect',
+    };
+    const result = await Promise.all([
+      foodOrders.kitchenCommand(staff.p, pickup),
+      foodOrders.kitchenCommand(staff.p, pickup),
+    ]);
+    expect(result.flat().filter((x) => !x.alreadyApplied)).toHaveLength(1);
+    expect((await foodOrders.ownFoodOrders(a.p, f.edition.id))[0].state).toBe('collected');
+    const history = await getDb()
+      .select()
+      .from(s.foodReservationEvent)
+      .where(
+        and(
+          eq(s.foodReservationEvent.reservationId, row.id),
+          eq(s.foodReservationEvent.action, 'kitchen-collect'),
+        ),
+      );
+    expect(history).toHaveLength(1);
+    const other = await fixtureEdition(f.r, true);
+    await expect(foodRead.kitchenOrders(staff.p, { editionId: other.id })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    const grant = (
+      await getDb()
+        .select()
+        .from(s.roleAssignment)
+        .where(
+          and(
+            eq(s.roleAssignment.userId, staff.p.user.id),
+            eq(s.roleAssignment.roleId, cateringRole),
+          ),
+        )
+    )[0];
+    await removeRole(f.r.p, grant.id);
+    await expect(
+      foodRead.kitchenOrders(staff.p, { editionId: f.edition.id }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('guards HTTP origins, rejects financial input, minimises kitchen exports and closes real operations by default', async () => {
+    const f = await foodFixture(),
+      a = await account();
+    expect((await foodHttp(a.c, 'reserve', { ...f.input(), paid: true })).status).toBe(400);
+    const forged = new Request(origin + '/api/catering/reserve', {
+      method: 'POST',
+      headers: { ...Object.fromEntries(a.c.headers()), Origin: 'https://example.invalid' },
+      body: JSON.stringify(f.input()),
+    });
+    expect(
+      (await foodPost({ request: forged, params: { action: 'reserve' } } as never)).status,
+    ).toBe(403);
+    expect(
+      (
+        await foodHttp(a.c, 'command', {
+          editionId: f.edition.id,
+          rows: [{ id: randomUUID(), revision: 0 }],
+          commandKey: randomUUID(),
+          action: 'collect',
+        })
+      ).status,
+    ).toBe(403);
+    const reserved = await foodHttp(a.c, 'reserve', f.input());
+    expect(reserved.status).toBe(200);
+    const q = await foodRead.kitchenOrders(f.r.p, { editionId: f.edition.id });
+    expect(q.total).toBe(1);
+    expect(q.rows[0]).not.toHaveProperty('email');
+    expect(q.rows[0]).not.toHaveProperty('firstName');
+    expect(q.rows[0]).not.toHaveProperty('userId');
+    const exported = await foodRead.exportKitchen(f.r.p, { editionId: f.edition.id }, 'en');
+    expect(exported).toContain('Reference');
+    expect(exported).not.toContain(a.email);
+    expect(exported).not.toContain('Player Test');
+    const publicRequest = new Request(origin + '/api/catering/menu?editionId=' + f.edition.id);
+    expect(
+      (
+        await foodGet({
+          request: publicRequest,
+          url: new URL(publicRequest.url),
+          params: { action: 'menu' },
+        } as never)
+      ).status,
+    ).toBe(200);
+    process.env.FOOD_RESERVATIONS_ENABLED = 'false';
+    expect((await foodHttp(a.c, 'reserve', f.input())).status).toBe(409);
+    process.env.FOOD_KITCHEN_ENABLED = 'false';
+    await expect(
+      foodOrders.kitchenCommand(f.r.p, {
+        editionId: f.edition.id,
+        rows: [{ id: q.rows[0].id, revision: 0 }],
+        commandKey: randomUUID(),
+        action: 'prepare',
+      }),
+    ).rejects.toMatchObject({ code: 'FOOD_KITCHEN_CLOSED' });
+  });
+});
+
+describe('catering menu media and reservation boundaries', () => {
+  it('keeps uploaded raster photos private until publication, strips EXIF and protects referenced files', async () => {
+    const f = await foodFixture(),
+      staff = await account();
+    await enableMfa(staff.c);
+    staff.p = await staff.c.principal();
+    await assignRole(f.r.p, {
+      userId: staff.p.user.id,
+      roleId: cateringRole,
+      editionId: f.edition.id,
+    });
+    const bytes = await sharp({
+      create: { width: 640, height: 320, channels: 3, background: '#42e1dd' },
+    })
+      .jpeg()
+      .withMetadata({ exif: { IFD0: { Artist: 'Fictional private metadata' } } })
+      .toBuffer();
+    const photo = await foodMedia.uploadFoodPhoto(staff.p, {
+      editionId: f.edition.id,
+      productId: f.product.id,
+      alt: { fr: 'Photo fictive', en: 'Fictional photo' },
+      bytes,
+    });
+    expect(photo.public).toBe(false);
+    expect(
+      (await sharp((await cmsMedia.readMedia(photo.id, staff.p)).bytes).metadata()).exif,
+    ).toBeUndefined();
+    await expect(cmsMedia.readMedia(photo.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      foodMedia.uploadFoodPhoto(staff.p, {
+        editionId: f.edition.id,
+        productId: f.product.id,
+        alt: photo.alt,
+        bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_FILE' });
+    await expect(
+      foodCatalogue.saveFoodProduct(staff.p, {
+        editionId: f.edition.id,
+        id: f.product.id,
+        revision: f.product.revision,
+        publish: true,
+        data: { ...f.product.draft, photoId: photo.id },
+      }),
+    ).rejects.toMatchObject({ code: 'MEDIA_NOT_APPROVED' });
+    await cmsMedia.publishMedia(staff.p, photo.id, {
+      alt: photo.alt,
+      public: true,
+      rightsReference: 'Fictional generated fixture; test only',
+    });
+    const published = await foodCatalogue.saveFoodProduct(staff.p, {
+      editionId: f.edition.id,
+      id: f.product.id,
+      revision: f.product.revision,
+      publish: true,
+      data: { ...f.product.draft, photoId: photo.id },
+    });
+    expect((await cmsMedia.readMedia(photo.id)).mime).toBe('image/webp');
+    await expect(cmsMedia.deleteMedia(staff.p, photo.id)).rejects.toMatchObject({
+      code: 'MEDIA_REFERENCED',
+    });
+    await expect(
+      cmsMedia.publishMedia(staff.p, photo.id, {
+        alt: photo.alt,
+        public: false,
+        rightsReference: 'Fictional',
+      }),
+    ).rejects.toMatchObject({ code: 'MEDIA_REFERENCED' });
+    const other = await fixtureEdition(f.r, true);
+    await expect(foodMedia.foodPhotos(staff.p, other.id)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(
+      foodCatalogue.saveFoodProduct(f.r.p, {
+        editionId: other.id,
+        publish: true,
+        data: { ...published.draft, categoryId: null, photoId: photo.id },
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_MEDIA' });
+    process.env.FOOD_MENU_ENABLED = 'false';
+    await expect(cmsMedia.readMedia(photo.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+  it('enforces combined variant stock and per-user limits and never considers a draft as held inventory', async () => {
+    const f = await foodFixture({ stock: 5 }),
+      a = await account(),
+      b = await account(),
+      variant = randomUUID(),
+      option = randomUUID();
+    const p = await foodCatalogue.saveFoodProduct(f.r.p, {
+      editionId: f.edition.id,
+      id: f.product.id,
+      revision: f.product.revision,
+      publish: true,
+      data: {
+        ...f.product.draft,
+        maxPerUser: 2,
+        variants: [
+          {
+            id: variant,
+            title: { fr: 'Variante fictive', en: 'Fictional variant' },
+            stockTotal: 2,
+            price: { mode: 'inherit', cents: null },
+          },
+        ],
+        optionGroups: [
+          {
+            id: randomUUID(),
+            title: { fr: 'Option fictive', en: 'Fictional option' },
+            minChoices: 1,
+            maxChoices: 1,
+            choices: [
+              {
+                id: option,
+                title: { fr: 'Choix fictif', en: 'Fictional choice' },
+                extraIndicativeCents: 50,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const input = (quantity: number) => ({
+      ...f.input(),
+      lines: [
+        { productId: p.id, productVersion: 2, variantId: variant, optionIds: [option], quantity },
+      ],
+    });
+    const draft = await foodOrders.reserveFood(a.p, input(2), true);
+    expect(draft.state).toBe('draft');
+    const order = await foodOrders.reserveFood(a.p, input(2));
+    expect(order.lines[0].snapshot.indicativeUnitPriceCents).toBe(371);
+    await expect(foodOrders.reserveFood(a.p, input(1))).rejects.toMatchObject({
+      code: 'FOOD_USER_LIMIT',
+    });
+    await expect(foodOrders.reserveFood(b.p, input(1))).rejects.toMatchObject({
+      code: 'FOOD_OUT_OF_STOCK',
+    });
+    await foodOrders.cancelFood(a.p, {
+      editionId: f.edition.id,
+      id: order.id,
+      revision: 0,
+      commandKey: randomUUID(),
+    });
+    expect((await foodOrders.reserveFood(b.p, input(1))).state).toBe('reserved');
+  });
+  it('rolls back a mixed-invalid bulk transition and retains stock when already-prepared food is cancelled', async () => {
+    const f = await foodFixture({ stock: 2 }),
+      a = await account();
+    const first = await foodOrders.reserveFood(a.p, f.input()),
+      second = await foodOrders.reserveFood(a.p, f.input());
+    await expect(
+      foodOrders.kitchenCommand(f.r.p, {
+        editionId: f.edition.id,
+        rows: [
+          { id: first.id, revision: 0 },
+          { id: randomUUID(), revision: 0 },
+        ],
+        action: 'prepare',
+        commandKey: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(
+      (await foodOrders.ownFoodOrders(a.p, f.edition.id)).every((r) => r.state === 'reserved'),
+    ).toBe(true);
+    await foodOrders.kitchenCommand(f.r.p, {
+      editionId: f.edition.id,
+      rows: [{ id: first.id, revision: 0 }],
+      action: 'prepare',
+      commandKey: randomUUID(),
+    });
+    await foodOrders.kitchenCommand(f.r.p, {
+      editionId: f.edition.id,
+      rows: [{ id: first.id, revision: 1 }],
+      action: 'cancel',
+      reason: 'Fictional kitchen cancellation',
+      commandKey: randomUUID(),
+    });
+    await expect(foodOrders.reserveFood(a.p, f.input())).rejects.toMatchObject({
+      code: 'FOOD_OUT_OF_STOCK',
+    });
+    await foodOrders.cancelFood(a.p, {
+      editionId: f.edition.id,
+      id: second.id,
+      revision: 0,
+      commandKey: randomUUID(),
+    });
+    expect((await foodOrders.reserveFood(a.p, f.input())).state).toBe('reserved');
+  });
+});
+
+describe('catering duplication is structure-only', () => {
+  it('copies drafts with new resource IDs and closed defaults, without orders, slots, photos or old roles', async () => {
+    const f = await foodFixture(),
+      a = await account();
+    await foodOrders.reserveFood(a.p, f.input());
+    const result = await cms.duplicateEdition(f.r.p, f.edition.id, {
+      name: 'Fictional duplicate menu',
+      slug: 'food-copy-' + randomUUID(),
+      year: 2029,
+      include: ['catering'],
+    });
+    const categories = await getDb()
+        .select()
+        .from(s.foodCategory)
+        .where(eq(s.foodCategory.editionId, result.id)),
+      products = await getDb()
+        .select()
+        .from(s.foodProduct)
+        .where(eq(s.foodProduct.editionId, result.id));
+    expect(categories).toHaveLength(1);
+    expect(products).toHaveLength(1);
+    expect(categories[0].id).not.toBe(f.category.id);
+    expect(products[0].id).not.toBe(f.product.id);
+    expect(products[0].draft.categoryId).toBe(categories[0].id);
+    expect(products[0].published).toBeNull();
+    expect(products[0].draft).toMatchObject({
+      photoId: null,
+      allergensConfirmed: false,
+      stockMode: 'unconfigured',
+      stockTotal: null,
+      indicativePriceCents: null,
+      slotIds: [],
+      allSlots: false,
+      available: false,
+    });
+    const [config] = await getDb()
+      .select()
+      .from(s.foodConfiguration)
+      .where(eq(s.foodConfiguration.editionId, result.id));
+    expect(config.published).toBeNull();
+    expect(config.draft).toMatchObject({
+      menuPublished: false,
+      reservationsEnabled: false,
+      kitchenEnabled: false,
+    });
+    expect(
+      await getDb().select().from(s.foodSlot).where(eq(s.foodSlot.editionId, result.id)),
+    ).toHaveLength(0);
+    expect(
+      await getDb()
+        .select()
+        .from(s.foodReservation)
+        .where(eq(s.foodReservation.editionId, result.id)),
+    ).toHaveLength(0);
+    expect(
+      await getDb()
+        .select()
+        .from(s.roleAssignment)
+        .where(
+          and(eq(s.roleAssignment.editionId, result.id), eq(s.roleAssignment.roleId, cateringRole)),
+        ),
+    ).toHaveLength(0);
+  });
+});
+
+describe('catering publication and contextual user record', () => {
+  it('shows sold-out products as unavailable and archived editions as read-only', async () => {
+    const f = await foodFixture({ stock: 0 }),
+      a = await account();
+    const menu = await foodCatalogue.publicFoodMenu(f.edition.id);
+    expect(menu.closed).toBe(false);
+    expect(menu.products[0].available).toBe(false);
+    await cms.transition(f.r.p, f.edition.id, 'archive', f.edition.revision);
+    const archive = await foodCatalogue.publicFoodMenu(f.edition.id);
+    expect(archive.closed).toBe(false);
+    expect(archive.reservationsOpen).toBe(false);
+    await expect(foodOrders.reserveFood(a.p, f.input())).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+  it('includes catering-only participants in their edition record without widening to another edition or exposing contacts', async () => {
+    const f = await foodFixture(),
+      a = await account(),
+      c = await account();
+    await enableMfa(c.c);
+    c.p = await c.c.principal();
+    await assignRole(f.r.p, {
+      userId: c.p.user.id,
+      roleId: baseRoles.comitee,
+      editionId: f.edition.id,
+    });
+    const order = await foodOrders.reserveFood(a.p, f.input());
+    const record = await userRecord(c.p, { userId: a.p.user.id, editionId: f.edition.id });
+    expect(record.privateProfile).toBeNull();
+    expect(record.catering.rows).toHaveLength(1);
+    expect(record.catering.rows![0].id).toBe(order.id);
+    expect((await queryUsers(c.p, { editionId: f.edition.id, q: a.email })).rows).toHaveLength(0);
+    const nickname = 'FoodOnly-' + randomUUID();
+    expect(
+      (
+        await a.c.account('profile', {
+          firstName: 'Fictional',
+          lastName: 'Player',
+          language: 'fr',
+          nickname,
+        })
+      ).status,
+    ).toBe(200);
+    const listing = await queryUsers(c.p, { editionId: f.edition.id, q: nickname });
+    expect(listing.rows.some((r) => r.id === a.p.user.id)).toBe(true);
+    const other = await fixtureEdition(f.r, true);
+    await expect(
+      userRecord(c.p, { userId: a.p.user.id, editionId: other.id }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(foodMedia.foodPhotos(f.r.p, f.edition.id, randomUUID())).rejects.toMatchObject({
+      code: 'INVALID_SCOPE',
+    });
   });
 });

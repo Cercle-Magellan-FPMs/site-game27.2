@@ -75,9 +75,21 @@ const links = [
     t(lang, 'Statistiques opérationnelles', 'Operational statistics'),
     'operations.read',
   ],
+  ['catering/', t(lang, 'Menu restauration', 'Catering menu'), 'food.configure'],
+  ['catering/kitchen/', t(lang, 'Cuisine et retraits', 'Kitchen and collection'), 'food.read'],
   ['badges/', t(lang, 'Badges imprimables', 'Printable badges'), 'badge.read'],
   ['mail/', t(lang, 'Emails', 'Emails'), 'mail.manage'],
 ];
+const currentRoute = links
+  .filter(
+    ([route, , permission]) =>
+      has(permission) &&
+      !route.startsWith('#') &&
+      (route
+        ? Astro.url.pathname.startsWith(`/${lang}/admin/${route}`)
+        : Astro.url.pathname === `/${lang}/admin/`),
+  )
+  .sort((a, b) => b[0].length - a[0].length)[0]?.[0];
 ---
 
 {context && (
@@ -112,10 +124,7 @@ const links = [
             <a
               href={`/${lang}/admin/${route.startsWith('#') ? '' : route}?editionId=${selected}${route.startsWith('#') ? route : ''}`}
               aria-current={
-                !route.startsWith('#') &&
-                (route
-                  ? Astro.url.pathname.startsWith(`/${lang}/admin/${route}`)
-                  : Astro.url.pathname === `/${lang}/admin/`)
+                route === currentRoute
                   ? Astro.url.pathname === `/${lang}/admin/${route}`
                     ? 'page'
                     : 'location'

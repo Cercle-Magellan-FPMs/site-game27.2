@@ -605,13 +605,38 @@ const sections = data
               </p>
             </section>
           )}
-          <p class="notice">
-            {t(
-              lang,
-              'Restauration : module à venir. Les inscriptions réelles, paiements et accès restent soumis à leurs verrous indépendants.',
-              'Catering: upcoming module. Real registrations, payments and admission remain subject to their independent gates.',
-            )}
-          </p>
+          {data.capabilities.catering && data.catering.rows && (
+            <section class="card">
+              <h2>{t(lang, 'Restauration', 'Catering')}</h2>
+              {!data.catering.rows.length ? (
+                <p>
+                  {t(
+                    lang,
+                    'Aucune réservation visible dans ce périmètre.',
+                    'No visible reservation in this scope.',
+                  )}
+                </p>
+              ) : (
+                <ul>
+                  {data.catering.rows.map((row) => (
+                    <li>
+                      <a href={`/${lang}/admin/catering/kitchen/?editionId=${row.editionId}`}>
+                        {row.reference}
+                      </a>{' '}
+                      · {row.editionName} · {row.slot.label[lang] || row.slot.label.fr}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted">
+                {t(
+                  lang,
+                  '25 réservations maximum ; la vue cuisine donne le détail autorisé. Aucun paiement intégré.',
+                  'Up to 25 reservations; the kitchen view provides permitted details. No integrated payment.',
+                )}
+              </p>
+            </section>
+          )}
         </div>
       )
     )}

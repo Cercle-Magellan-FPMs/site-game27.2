@@ -1,0 +1,82 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { isLanguage, t } from '../../../../lib/i18n';
+import { accessible } from '../../../../server/cms/service';
+import { foodCatalogue, foodConfiguration } from '../../../../server/catering/catalogue';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+let data: any,
+  error = '';
+try {
+  const actor = Astro.locals.principal!,
+    context = await accessible(actor),
+    editions = context.editions.filter((e) =>
+      context.rights.some(
+        (r) =>
+          r.permission === 'food.configure' && (r.scope === 'platform' || r.editionId === e.id),
+      ),
+    );
+  const editionId =
+    Astro.url.searchParams.get('editionId') ||
+    Astro.cookies.get('game-admin-edition')?.value ||
+    editions[0]?.id;
+  if (!editionId) throw Error('NO_SCOPE');
+  data = {
+    editionId,
+    ...(await foodCatalogue(actor, editionId)),
+    ...(await foodConfiguration(actor, editionId)),
+  };
+} catch {
+  Astro.response.status = 403;
+  error = t(
+    lang,
+    'Accès refusé ou service indisponible. Vérifiez la MFA et votre édition.',
+    'Access denied or service unavailable. Check MFA and edition.',
+  );
+}
+---
+
+<Layout lang={lang} title={t(lang, 'Restauration', 'Catering')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / ADMIN</p>
+    <h1>{t(lang, 'Restauration', 'Catering')}</h1>
+    <p>
+      {t(
+        lang,
+        'Menu et réservations sans paiement intégré. Les prix sont uniquement indicatifs.',
+        'Menu and reservations without integrated payments. Prices are descriptive only.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} permission="food.configure" />
+    {error ? (
+      <p class="notice">{error}</p>
+    ) : (
+      data && (
+        <div data-food-admin data-seed={JSON.stringify(data)}>
+          <nav class="demo-tabs">
+            <a href={`/${lang}/admin/catering/kitchen/?editionId=${data.editionId}`}>
+              {t(lang, 'Vue cuisine', 'Kitchen view')}
+            </a>
+            <a href={`/${lang}/restauration/?editionId=${data.editionId}`}>
+              {t(lang, 'Menu public', 'Public menu')}
+            </a>
+          </nav>
+          <p class="notice">
+            {t(
+              lang,
+              'Publication du menu, réservations et cuisine possèdent trois verrous opérateur indépendants. Sauvegarder une configuration ne les active pas. N’ajoutez que des allergènes vérifiés.',
+              'Menu publication, reservations and kitchen have three independent operator gates. Saving settings does not enable them. Only enter verified allergens.',
+            )}
+          </p>
+          <p data-food-feedback role="status"></p>
+          <div data-food-tabs class="demo-tabs"></div>
+          <div data-food-editor></div>
+        </div>
+      )
+    )}
+  </section>
+  <script src="../../../../scripts/catering-admin.ts"></script>
+</Layout>

@@ -71,3 +71,7 @@ users.read autorise la liste minimale dans son périmètre, jamais les coordonn�
 ## Badges
 
 See [badges.md](badges.md). badge.read, badge.manage, badge.export, badge.names and badge.qr are separate scoped permissions. Committee/superadmin receive them in their own scopes; check-in and tournament organisers only read/export, without names or QR by default. Configuration is edition-only, never granted by a visual category. Effective MFA and recent authentication remain required for changes and real exports; no implicit ticket issuance or attendance.
+
+## Restauration
+
+Rôle catering par édition ; food.read/configure/publish/prepare/collect/cancel/export. Comité et superadmin dans leurs périmètres respectifs. Attribution/retrait par roles.manage sur l'édition ; aucun accès finances, sessions, contacts ou preuves CMS privées. MFA effective et réauthentification récente aux mutations et exports, vérification à chaque requête. Les propriétaires consultent/modifient leurs réservations via des services distincts sans droit administratif. La fiche utilisateur exige séparément users.read et food.read ; la simple réservation ne confère jamais de permission. Voir catering.md.

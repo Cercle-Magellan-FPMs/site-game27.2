@@ -165,3 +165,47 @@ Two PDF sheets were rendered and visually inspected. Exact mm sizes, pages, long
 Fresh encrypted DB/media/parameters backup and isolated restoration passed. Migrations 0016/0017 and idempotent seed rehearsed on that copy preserve all original table fingerprints; no active DB migration yet. Runtime/migrator separation retained. Readiness checks the new schema, while process health remains independent. CI will also build the Docker runtime with pinned font assets; a fresh snapshot/restoration will precede active migration after green CI.
 
 BADGE-01/02 are VERIFIED locally, not deployed. BADGE-03 remains BLOCKED on actual holders/dimensions and physical print/phone recipe (EXT-05). All existing real-operation gates remain false; the new badge export gate is absent/false by default, templates disabled by default, and no data collection setting changed. Next stable lot after this delivery: catering reservations, without any financial coupling.
+
+### Badges - deployment and pending operator checks
+
+Commit 810520b39f51dced9530b2c29a970afc6589756f passed Quality CI 47315110514 (including Docker build/smoke test). A fresh encrypted DB/media/parameters backup and isolated restoration succeeded immediately before migrations. Migrations 0016/0017 and the additive permission seed were applied explicitly; no account was created. Dokploy deployment t5K30p-b9NUefe-9XiXKD was observed done on GAME dev only.
+
+HTTPS /health and /ready returned 200. The independent public verification completed: 32 exact FR/EN mobile/desktop routes, 11 assets, no HTTP/script error, axe violation or overflow. Real export gates were not activated. No configuration environment mutation was requested by this lot.
+
+The post-deployment SSH verification command (preservation fingerprints, runtime roles/fonts, container/logs/resources, other-service comparison and media probe verification/cleanup) was not executed: automatic approval review could not complete because of a usage limit, explicitly not a finding that the action was unsafe. Do not bypass this review. These checks remain pending, and BADGE-01/02 stay VERIFIED rather than claiming fully verified deployment. The generated private, unreferenced media probe still needs verification and cleanup when authorised tooling is available. Last resource figures are pre-deployment only, not a new post-deployment measurement.
+
+Work continues locally on catering. Its initial domain schemas and four unit scenarios pass (47 unit tests total with the existing suites): independent closed defaults, unknown versus zero indicative prices, option validation, slot cutoffs and rejection of client-supplied financial fields. No catering DB schema, route, menu item, real reservation or financial integration has been created yet.
+
+### Badges — post-deployment checks completed
+
+Normal approval review became available again; checks resumed without bypass. Commit 810520b39f51dced9530b2c29a970afc6589756f confirmed. All original rows/columns in 43 preservation tables unchanged; additive permissions only. Configuration, Gmail, keys, mount and gates preserved. Container healthy, logs without errors, runtime game_dev non-superuser with badge DML privileges. Fictional in-memory PDF rendered using the actual runtime fonts; badge export gate remains closed. The generated private persistence probe had already been verified and cleaned in the preceding resumed check. No real account, template or ticket was changed.
+
+Nine other service specs/images unchanged; ten services 1/1. Post-deployment measurement: app 67.43 MiB / CPU 16.94%, DB 53.23 MiB / CPU 0%, VM 6411 MiB available, swap unused, disk 48% / 15 GB free. These are point measurements, not sustained load capacity. Together with the previously recorded HTTPS and 32-page checks, BADGE-01/02 are DEPLOYED. Physical recipe remains blocked externally.
+
+Catering now has eight additive draft schema tables and pure validation tests locally; no migration has been applied to GAME dev, no menu data or operational activation. Work continues on services and scope checks.
+
+### Restauration — services et première recette locale
+
+Huit tables additives générées localement (migration 0018, non appliquée à GAME dev). Services de menu/brouillon/publication, stocks/créneaux, panier/brouillon/confirmation/modification/annulation, cuisine/retrait idempotent, export minimisé et notifications internes. Rôle catering par édition sans finance/coordonnées/sessions. Photos privées réencodées, approbation distincte et protection des références. Duplication explicite de structure sans photos/commandes/créneaux actifs ; activations réinitialisées.
+
+Onze scénarios PostgreSQL dédiés réussis (46,53 s), dont dernières portions/places concurrentes, replay, instantanés, versions, périmètres/MFA/retrait de rôle, CSRF, zéro écriture financière, médias privés/EXIF/références, variantes et annulation après préparation, duplication. Le générateur Drizzle avait placé une contrainte unique requise après les FK nouvelles : ordre corrigé avant toute migration active. Un import de fixture média manquant a ensuite été corrigé ; les onze scénarios passent sans assouplissement.
+
+Typage 176 fichiers sans diagnostic et build Astro réussis. Les interfaces menu/admin/cuisine/participant sont en recette Playwright. Premier parcours bloqué sur le nom accessible d'un sélecteur enveloppé dans un label : libellés accessibles explicites ajoutés, recette à rejouer. Pas encore de CI, push ni déploiement de ce lot. Les verrous restent fermés sur GAME dev. Prochaines étapes : tests navigateur/visuels et de panne, non-régression complète, sauvegarde/restauration, CI puis livraison dev.
+
+### Restauration — validation navigateur et restauration isolée
+
+Les quatre parcours FR/EN mobile/desktop passent après corrections (8,4 s), avec conservation de saisie/retry après conflit, requête de réservation retenue avant réponse, aucune réussite prématurée, préparation/prête/retrait, absence de mutation financière, axe et overflow. Le contrôle visuel a conduit à compacter les cartes cuisine, aligner les contrôles, limiter la rubrique active au lien le plus précis et corriger le chemin de l'avatar de secours ; le chargement réel de cet avatar est désormais asserté. Aucun compte réel ni SMTP réel utilisé.
+
+47 unitaires et typage 176 fichiers sans diagnostic ; build Astro réussi. La suite PostgreSQL complète (106 scénarios) est en cours, puis la suite navigateur complète sera rejouée. Le contrôle Prettier global signale également des fichiers générés/historiques déjà non conformes ; ne pas les réécrire en masse. Le périmètre modifié est contrôlé séparément. Audit npm à réessayer avec accès réseau normal (la première tentative en sandbox n'a pas atteint le registre), sans prétendre un résultat obtenu.
+
+Nouvelle sauvegarde chiffrée cohérente DB/médias/paramètres, restauration isolée, migration 0018 et seed idempotent sur la copie : empreintes historiques préservées. Les médias restaurés actuels sont uniquement les références natives, aucun fichier uploadé dans l'archive ; une sonde privée de persistance sera contrôlée au redéploiement. Ressources préalables : 6391 Mio disponibles, swap inutilisé, disque 48 % / 15 Go libres, dix services 1/1. Auto Deploy désactivé ; seule GAME dev cible ce dépôt. Aucune migration active, aucun push ni déploiement restauration à ce stade.
+
+Audit npm de production ensuite effectué avec accès au registre : zéro vulnérabilité connue. Prettier valide tous les fichiers modifiés reconnus (SQL et dotenv ignorés comme formats non pris en charge), sans réécriture des fichiers historiques. Panier enrichi des variantes/options et prix unitaires indicatifs avant confirmation ; contrôles de sélection et navigation du CMS gelés pendant une sauvegarde, changement de rubrique refusé pendant un upload actif. Ces dernières améliorations sont incluses dans la recette complète à venir.
+
+### Restauration — validation finale locale avant CI
+
+La non-régression PostgreSQL complète réussit : 106/106 en 416,57 s. Les 13 scénarios restauration réussissent ensuite (54,63 s) après ajout des cas édition archivée/produit épuisé et fiche utilisateur limitée à son édition. Le test de recherche initial supposait à tort un accès du comité aux emails privés : corrigé pour affirmer l'absence de recherche par email et la présence par pseudo autorisé, sans élargir le service.
+
+Suite navigateur complète : 44/44 en 53,1 s. Les quatre parcours restauration ajoutent aussi upload depuis produit, approbation explicite des droits et photo réellement chargée, conservation après conflit/retry, pending sans réussite prématurée, préparation/prête/retrait, absence de mutation financière, FR/EN mobile/desktop et axe/overflow. Les quatre chemins CMS/badges existants restent verts. 47 unitaires, typage 176 fichiers sans diagnostic et build Astro réussis ; audit npm production zéro vulnérabilité connue.
+
+Sauvegarde chiffrée et restauration isolée préalables vérifiées, avec 44 tables d'empreintes historiques préservées après migration/seed sur la copie. Le test automatisé de sauvegarde sur la base fictive est exécuté en complément. FOOD-01–04 sont VERIFIED localement, pas encore déployés. Aucun menu officiel, service supplémentaire, migration active ou activation réelle. CI/push puis livraison dev restent à effectuer.

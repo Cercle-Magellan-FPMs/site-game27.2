@@ -61,3 +61,7 @@ POST/DELETE /api/avatar dérivent le propriétaire de la session native vérifi�
 ## Badge printing
 
 Private POST exports, no-store/private responses and non-personal filenames; no server-public PDF storage. No contacts or financial fields in the DTO. Names and existing ticket tokens need additional permissions; no automatic role, ticket, payment or check-in mutation. Scoped UUID validation, recent MFA session, audit counters and concurrency/rate/output bounds. Files and fonts come only from controlled storage/build assets; no user-controlled remote URL or active PDF content. Missing glyphs or unreadable overflow block a real export. Physical prints remain subject to the live ticket checks if a QR is included.
+
+## Réservations restauration
+
+Les trois nouveaux verrous sont indépendants et faux par défaut. Validation stricte des UUID, types, quantités/options/versions, dates et contraintes ; prix/totaux/états financiers fournis par un client refusés. Sérialisation PostgreSQL par édition, clés d'idempotence et révisions protègent courses, doubles requêtes et modifications simultanées. Retrait POST explicite, MFA et permission ; référence courte sans valeur d'authentification. Aucun écrit financier ni contrôle de paiement. Exports sans coordonnées ou remarques ; audit sans copies de panier ou notes. Uploads raster privés réencodés, métadonnées supprimées, approbation des droits et scope dédiés. La conservation des commandes/remarques nécessite validation avant activation réelle.

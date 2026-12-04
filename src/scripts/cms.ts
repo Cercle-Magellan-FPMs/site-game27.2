@@ -715,6 +715,7 @@ function duplicateEditor(row: any, target: Element) {
     'practical',
     'faq',
     'schedule',
+    'catering',
   ].map((v, i) => {
     const c = textInput('', 'checkbox');
     form.append(
@@ -728,6 +729,10 @@ function duplicateEditor(row: any, target: Element) {
           label('Informations pratiques', 'Practical information'),
           'FAQ',
           label('Structure du programme', 'Schedule structure'),
+          label(
+            'Menu restauration (structure sans photos)',
+            'Catering menu (structure without photos)',
+          ),
         ][i],
         c,
       ),

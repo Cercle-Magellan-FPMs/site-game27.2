@@ -237,13 +237,15 @@ export async function participantState(
     notifications: notifications.map((n) => ({
       id: n.id,
       kind: n.kind,
-      href: n.entryId
-        ? `/${language}/account/play/tournaments/?entryId=${n.entryId}`
-        : n.kind === 'team-invitation'
-          ? `/${language}/account/play/invitations/?editionId=${n.editionId}`
-          : n.teamId
-            ? `/${language}/account/play/teams/?teamId=${n.teamId}`
-            : `/${language}/account/play/registrations/?editionId=${n.editionId}`,
+      href: n.kind.startsWith('food-')
+        ? `/${language}/account/catering/?editionId=${n.editionId}`
+        : n.entryId
+          ? `/${language}/account/play/tournaments/?entryId=${n.entryId}`
+          : n.kind === 'team-invitation'
+            ? `/${language}/account/play/invitations/?editionId=${n.editionId}`
+            : n.teamId
+              ? `/${language}/account/play/teams/?teamId=${n.teamId}`
+              : `/${language}/account/play/registrations/?editionId=${n.editionId}`,
       createdAt: n.createdAt,
       readAt: n.readAt,
       ...renderNotification(n, language),

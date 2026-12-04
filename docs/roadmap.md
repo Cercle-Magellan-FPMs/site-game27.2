@@ -130,3 +130,9 @@ QA-04 déployé : isolation du panel par permission explicite et édition sélec
 ## Badge implementation lot
 
 Models, scoped selection, local printable PDFs and optional existing-ticket QR are being validated under an independent closed operator gate. Physical holder dimensions and print/phone recipe remain EXT-05/BADGE-03. See [badges.md](badges.md); deployment evidence is tracked in progress.md.
+
+## Restauration en recette
+
+FOOD-01–04 : catalogue bilingue à brouillons/publication, médias dédiés, créneaux, réservation/annulation transactionnelles, cuisine et retrait idempotent, rôle catering et outbox, duplication de structure sans données opérationnelles. Onze scénarios PostgreSQL dédiés et quatre parcours FR/EN mobile/desktop initiaux réussis. Corrections visuelles et scénarios de panne/réessai sont en validation ; CI et déploiement à suivre dans progress.md. Aucun menu officiel ni activation réelle. Guide catering.md.
+
+FOOD-01–04 vérifiés localement : 13 scénarios dédiés, non-régression complète 106/106 avant les deux derniers cas, 44/44 Playwright avec upload de photo, 47 unitaires et restauration chiffrée isolée. Aucun déploiement restauration encore revendiqué ; suivre progress.md pour la CI et le commit effectivement livré.

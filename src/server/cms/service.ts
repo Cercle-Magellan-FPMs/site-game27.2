@@ -843,6 +843,8 @@ export async function duplicateEdition(
           .returning();
         await syncReferences(tx, childRow, childData, null);
       }
+      if (options.include.includes('catering'))
+        await (await import('../catering/duplicate')).duplicateFoodStructure(tx, sourceId, id);
       await audit(tx, actor, 'edition.duplicated', id, id);
       await audit(tx, actor, 'permission.granted', id, id);
       return { id };

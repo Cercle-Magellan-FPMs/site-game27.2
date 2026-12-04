@@ -165,9 +165,10 @@ export const POST: APIRoute = async ({ request, params }) => {
                   'practical',
                   'faq',
                   'schedule',
+                  'catering',
                 ]),
               )
-              .max(8),
+              .max(9),
           })
           .strict()
           .parse(input);

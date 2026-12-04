@@ -10,6 +10,7 @@ type Media = {
 };
 type Options = {
   title: string;
+  uploadUrl?: string;
   value: string;
   editionId: string;
   tournamentId?: string;
@@ -204,11 +205,12 @@ export function mediaPicker(options: Options) {
           const xhr = new XMLHttpRequest();
           xhr.open(
             'POST',
-            '/api/cms/media?' +
-              new URLSearchParams({
-                editionId: options.editionId,
-                ...(options.tournamentId ? { tournamentId: options.tournamentId } : {}),
-              }),
+            options.uploadUrl ||
+              '/api/cms/media?' +
+                new URLSearchParams({
+                  editionId: options.editionId,
+                  ...(options.tournamentId ? { tournamentId: options.tournamentId } : {}),
+                }),
           );
           xhr.responseType = 'json';
           xhr.timeout = 60000;

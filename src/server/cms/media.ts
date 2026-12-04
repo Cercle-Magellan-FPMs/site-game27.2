@@ -216,7 +216,9 @@ export async function publishMedia(
   requireRecent(actor);
   const [row] = await getDb().select().from(s.mediaAsset).where(eq(s.mediaAsset.id, id));
   if (!row) throw new AccessError('NOT_FOUND', 404);
-  await permitMedia(actor, row.editionId, row.tournamentId, true);
+  if (row.category === 'food')
+    await (await import('../catering/common')).foodPermit(actor, 'food.publish', row.editionId);
+  else await permitMedia(actor, row.editionId, row.tournamentId, true);
   const alt = pair.parse(input.alt);
   if (
     input.public &&
@@ -233,7 +235,12 @@ export async function publishMedia(
     await tx.select().from(s.mediaAsset).where(eq(s.mediaAsset.id, id)).for('update');
     if (!input.public) {
       const [r] = await tx.select().from(s.mediaReference).where(eq(s.mediaReference.mediaId, id));
-      if (r) throw new AccessError('MEDIA_REFERENCED', 409);
+      const [food] = await tx
+        .select({ id: s.foodProduct.id })
+        .from(s.foodProduct)
+        .where(and(eq(s.foodProduct.publishedPhotoId, id), isNull(s.foodProduct.archivedAt)))
+        .limit(1);
+      if (r || food) throw new AccessError('MEDIA_REFERENCED', 409);
     }
     const [updated] = await tx
       .update(s.mediaAsset)
@@ -254,7 +261,9 @@ export async function deleteMedia(actor: Principal, id: string) {
   requireRecent(actor);
   const [row] = await getDb().select().from(s.mediaAsset).where(eq(s.mediaAsset.id, id));
   if (!row) throw new AccessError('NOT_FOUND', 404);
-  await permitMedia(actor, row.editionId, row.tournamentId);
+  if (row.category === 'food')
+    await (await import('../catering/common')).foodPermit(actor, 'food.configure', row.editionId);
+  else await permitMedia(actor, row.editionId, row.tournamentId);
   await getDb().transaction(async (tx) => {
     await tx.select().from(s.mediaAsset).where(eq(s.mediaAsset.id, id)).for('update');
     const [ref] = await tx.select().from(s.mediaReference).where(eq(s.mediaReference.mediaId, id));
@@ -264,7 +273,12 @@ export async function deleteMedia(actor: Principal, id: string) {
       .from(s.badgeTemplate)
       .where(eq(s.badgeTemplate.logoMediaId, id))
       .limit(1);
-    if (ref || proof || badge) throw new AccessError('MEDIA_REFERENCED', 409);
+    const [food] = await tx
+      .select({ id: s.foodProduct.id })
+      .from(s.foodProduct)
+      .where(sql`${s.foodProduct.draftPhotoId}=${id} or ${s.foodProduct.publishedPhotoId}=${id}`)
+      .limit(1);
+    if (ref || proof || badge || food) throw new AccessError('MEDIA_REFERENCED', 409);
     await tx.delete(s.mediaAsset).where(eq(s.mediaAsset.id, id));
     await audit(tx, actor, 'media.deleted', id, row.editionId, row.tournamentId);
   });
@@ -298,7 +312,10 @@ export async function readMedia(id: string, actor?: Principal, thumbnail = false
       );
     visible = visible && !!t && t.published?.visible !== false;
   }
-  if (visible && row.category !== 'photo') {
+  if (row.category === 'food') {
+    visible =
+      visible && (await (await import('../catering/media')).publishedFoodPhoto(id, row.editionId));
+  } else if (visible && row.category !== 'photo') {
     const refs = await getDb()
       .select({ resource: s.cmsResource })
       .from(s.mediaReference)
@@ -314,7 +331,9 @@ export async function readMedia(id: string, actor?: Principal, thumbnail = false
   }
   if (!visible) {
     if (!actor) throw new AccessError('NOT_FOUND', 404);
-    await permitMedia(actor, row.editionId, row.tournamentId);
+    if (row.category === 'food')
+      await (await import('../catering/media')).permitFoodPhoto(actor, id, row.editionId);
+    else await permitMedia(actor, row.editionId, row.tournamentId);
   }
   const key = thumbnail && row.thumbnailKey ? row.thumbnailKey : row.key;
   return {

@@ -5,6 +5,7 @@ const sections = [
   'tournois/',
   'activites/',
   'programme/',
+  'restauration/',
   'infos/',
   'participation/',
   'a-propos/',

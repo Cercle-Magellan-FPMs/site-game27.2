@@ -64,7 +64,7 @@ export async function adminState(
               s.roleDefinition.tournamentId,
               tournaments.map((t) => t.id),
             ),
-            inArray(s.roleDefinition.name, ['treasurer', 'check-in']),
+            inArray(s.roleDefinition.name, ['treasurer', 'check-in', 'catering']),
           ),
     );
   let users: {

@@ -76,3 +76,7 @@ USER-02 : support natif stable de Better Auth pour User.email nullable encore ab
 ## Badge physical validation
 
 Confirm actual holder dimensions, orientation, printable margins and design; 85 x 55 mm is an example, not an official choice. Review the rendered PDF at 100%, paper cut/bleed and phone scan before enabling exports. Decide which categories need names/QR and who may retain the downloaded PDFs. No real print/export gate is opened by this delivery.
+
+## Restauration — avant activation
+
+EXT-08 : menu, allergènes et validation des recettes/options/variantes, prix uniquement indicatifs, stocks, portions et limites, créneaux/capacités, personnel et règles de libération des produits déjà préparés. EXT-07 : finaliser information des personnes et conservation/effacement des commandes et remarques ; ne demander aucune donnée médicale. Les configurations peuvent être préparées sous verrous ; aucune ouverture réelle du menu/réservations/cuisine n'est déduite des tests. La duplication propose une structure sans photos/stock/prix opérationnels, à revoir explicitement.

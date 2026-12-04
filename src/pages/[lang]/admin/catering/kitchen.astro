@@ -1,0 +1,77 @@
+---
+import Layout from '../../../../layouts/Layout.astro';
+import AdminNav from '../../../../components/AdminNav.astro';
+import { isLanguage, t } from '../../../../lib/i18n';
+import { accessible } from '../../../../server/cms/service';
+import { foodPermit, foodGates } from '../../../../server/catering/common';
+import { getDb } from '../../../../server/db';
+import * as s from '../../../../server/db/schema';
+import { eq, asc } from 'drizzle-orm';
+const lang = Astro.params.lang;
+if (!isLanguage(lang)) return new Response(null, { status: 404 });
+let data: any,
+  error = '';
+try {
+  const actor = Astro.locals.principal!,
+    context = await accessible(actor),
+    editions = context.editions.filter((e) =>
+      context.rights.some(
+        (r) => r.permission === 'food.read' && (r.scope === 'platform' || r.editionId === e.id),
+      ),
+    );
+  const editionId =
+    Astro.url.searchParams.get('editionId') ||
+    Astro.cookies.get('game-admin-edition')?.value ||
+    editions[0]?.id;
+  if (!editionId) throw Error('NO_SCOPE');
+  await foodPermit(actor, 'food.read', editionId);
+  const permissions = context.rights
+    .filter((r) => r.scope === 'platform' || r.editionId === editionId)
+    .map((r) => r.permission);
+  const slots = await getDb()
+    .select({ id: s.foodSlot.id, data: s.foodSlot.data })
+    .from(s.foodSlot)
+    .where(eq(s.foodSlot.editionId, editionId))
+    .orderBy(asc(s.foodSlot.startsAt));
+  data = { editionId, slots, permissions, gates: foodGates() };
+} catch {
+  Astro.response.status = 403;
+  error = t(
+    lang,
+    'Accès cuisine refusé ou service indisponible. Vérifiez la MFA et votre édition.',
+    'Kitchen access denied or service unavailable. Check MFA and edition.',
+  );
+}
+---
+
+<Layout lang={lang} title={t(lang, 'Cuisine et retraits', 'Kitchen and collection')}>
+  <header class="page-header">
+    <p class="eyebrow">GAME / ADMIN</p>
+    <h1>{t(lang, 'Cuisine et retraits', 'Kitchen and collection')}</h1>
+    <p>
+      {t(
+        lang,
+        'Réservations uniquement. Aucun paiement, billet ou droit d’entrée n’est modifié ici.',
+        'Reservations only. No payment, ticket or admission right is changed here.',
+      )}
+    </p>
+  </header>
+  <section class="page-content">
+    <AdminNav lang={lang} permission="food.read" />
+    {error ? (
+      <p class="notice">{error}</p>
+    ) : (
+      data && (
+        <div data-food-kitchen data-seed={JSON.stringify(data)}>
+          <p role="status" data-food-feedback></p>
+          <div data-food-filters></div>
+          <div data-food-actions></div>
+          <div data-food-totals></div>
+          <div data-food-orders></div>
+          <div data-food-pagination></div>
+        </div>
+      )
+    )}
+  </section>
+  <script src="../../../../scripts/catering-kitchen.ts"></script>
+</Layout>

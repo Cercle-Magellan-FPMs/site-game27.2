@@ -50,3 +50,7 @@ user-directory et user-record utilisent user-scope pour les relations édition/t
 ## Printable badges
 
 A pure Node PDF renderer accepts a validated template and a minimised internal DTO. PostgreSQL services authorise selection and each sensitive field before rendering; no financial or admission mutation is called. Runtime has no font download or external PDF service. Pinned fonts/licences are prepared at build and embedded/subset in PDFs; Unicode shaping and bidi runs are handled explicitly. One real export at a time, bounded batch/output and rate limits. See [badges.md](badges.md).
+
+## Restauration
+
+Module `server/catering` autonome : modèles purs, catalogue/version publiée, réservations, lecture cuisine, permissions et médias dédiés. UUID et clés étrangères composées par édition, transactions et verrou commun pour stock/capacité, idempotence et projections minimales. Aucun appel de mutation de finance/ticket/check-in. Les prix sont uniquement descriptifs. Le même volume média et le pipeline de réencodage existant sont réutilisés ; trois nouveaux verrous opérateur fermés par défaut. Voir [catering.md](catering.md) et les preuves de livraison dans progress.md.

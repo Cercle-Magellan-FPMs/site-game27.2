@@ -1,0 +1,79 @@
+---
+import { publicRows } from '../server/cms/repository';
+import { getDb } from '../server/db';
+import * as s from '../server/db/schema';
+import { eq } from 'drizzle-orm';
+import { t, type Language } from '../lib/i18n';
+const { lang, account = false } = Astro.props as { lang: Language; account?: boolean };
+let editions: { id: string; name: string }[] = [],
+  error = '';
+try {
+  editions = (await publicRows('edition')).map((e) => ({
+    id: e.id,
+    name: String(e.published?.name || 'GAME'),
+  }));
+  if (account && Astro.locals.principal) {
+    const previous = await getDb()
+      .selectDistinct({ id: s.edition.id, name: s.edition.name })
+      .from(s.foodReservation)
+      .innerJoin(s.edition, eq(s.foodReservation.editionId, s.edition.id))
+      .where(eq(s.foodReservation.userId, Astro.locals.principal.user.id));
+    for (const e of previous)
+      if (!editions.some((existing) => existing.id === e.id)) editions.push(e);
+  }
+} catch {
+  error = t(
+    lang,
+    'La restauration est temporairement indisponible. Réessayez plus tard.',
+    'Catering is temporarily unavailable. Try again later.',
+  );
+}
+const requested = Astro.url.searchParams.get('editionId'),
+  editionId = editions.find((e) => e.id === requested)?.id || editions[0]?.id || '';
+---
+
+{error ? (
+  <p role="status" class="notice">
+    {error}
+  </p>
+) : (
+  <div data-food-public data-edition-id={editionId} data-account={String(account)}>
+    <label>
+      {t(lang, 'Édition', 'Edition')}
+      <select data-food-edition>
+        {editions.map((e) => (
+          <option value={e.id} selected={e.id === editionId}>
+            {e.name}
+          </option>
+        ))}
+      </select>
+    </label>
+    {!editions.length && <p>{t(lang, 'Aucune édition disponible.', 'No edition available.')}</p>}
+    <p class="notice">
+      {t(
+        lang,
+        'Réservation uniquement : les prix éventuels sont indicatifs. Aucun paiement, billet ou droit d’entrée n’est généré. N’indiquez aucune donnée médicale dans les remarques.',
+        'Reservation only: any prices are descriptive. No payment, ticket or admission right is generated. Do not include medical information in notes.',
+      )}
+    </p>
+    <p data-food-feedback role="status"></p>
+    <button type="button" class="button small outline" data-food-reload>
+      {t(lang, 'Actualiser', 'Refresh')}
+    </button>
+    <div data-food-menu></div>
+    <div data-food-cart></div>
+    {account ? (
+      <section>
+        <h2>{t(lang, 'Mes commandes', 'My orders')}</h2>
+        <div data-food-own></div>
+      </section>
+    ) : (
+      <p>
+        <a class="button" href={`/${lang}/account/catering/?editionId=${editionId}`}>
+          {t(lang, 'Se connecter pour réserver', 'Sign in to reserve')}
+        </a>
+      </p>
+    )}
+  </div>
+)}
+<script src="../scripts/catering-public.ts"></script>

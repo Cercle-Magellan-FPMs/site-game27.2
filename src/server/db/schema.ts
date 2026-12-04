@@ -387,6 +387,7 @@ export const mediaAsset = pgTable(
   },
   (t) => [
     index('media_edition').on(t.editionId),
+    unique('media_edition_id').on(t.editionId, t.id),
     foreignKey({
       columns: [t.editionId, t.tournamentId],
       foreignColumns: [tournament.editionId, tournament.id],
@@ -1056,5 +1057,269 @@ export const badgeTemplate = pgTable(
       'badge_template_logo_matches',
       sql`(${table.config}->>'logoMediaId') is not distinct from ${table.logoMediaId}::text`,
     ),
+  ],
+);
+
+// Catering is a reservation domain, with no reference to financial orders or tickets.
+export const foodConfiguration = pgTable(
+  'food_configuration',
+  {
+    editionId: uuid('edition_id')
+      .primaryKey()
+      .references(() => edition.id),
+    draft: jsonb('draft').$type<import('../catering/model').CateringConfig>().notNull(),
+    published: jsonb('published').$type<import('../catering/model').CateringConfig>(),
+    revision: integer('revision').notNull().default(0),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [check('food_configuration_revision', sql`${t.revision}>=0`)],
+);
+export const foodCategory = pgTable(
+  'food_category',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    draft: jsonb('draft').$type<import('../catering/model').FoodCategory>().notNull(),
+    published: jsonb('published').$type<import('../catering/model').FoodCategory>(),
+    revision: integer('revision').notNull().default(0),
+    archivedAt: date('archived_at'),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('food_category_scope').on(t.editionId, t.id),
+    index('food_category_edition').on(t.editionId),
+    check('food_category_revision', sql`${t.revision}>=0`),
+  ],
+);
+export const foodProduct = pgTable(
+  'food_product',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    draft: jsonb('draft').$type<import('../catering/model').FoodProduct>().notNull(),
+    published: jsonb('published').$type<import('../catering/model').FoodProduct>(),
+    draftCategoryId: uuid('draft_category_id'),
+    publishedCategoryId: uuid('published_category_id'),
+    draftPhotoId: uuid('draft_photo_id'),
+    publishedPhotoId: uuid('published_photo_id'),
+    stockTotal: integer('stock_total'),
+    revision: integer('revision').notNull().default(0),
+    publishedVersion: integer('published_version').notNull().default(0),
+    archivedAt: date('archived_at'),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('food_product_scope').on(t.editionId, t.id),
+    index('food_product_edition').on(t.editionId),
+    foreignKey({
+      columns: [t.editionId, t.draftCategoryId],
+      foreignColumns: [foodCategory.editionId, foodCategory.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.publishedCategoryId],
+      foreignColumns: [foodCategory.editionId, foodCategory.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.draftPhotoId],
+      foreignColumns: [mediaAsset.editionId, mediaAsset.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.publishedPhotoId],
+      foreignColumns: [mediaAsset.editionId, mediaAsset.id],
+    }),
+    check('food_product_revision', sql`${t.revision}>=0 and ${t.publishedVersion}>=0`),
+    check('food_product_stock', sql`${t.stockTotal} is null or ${t.stockTotal}>=0`),
+    check(
+      'food_product_draft_category',
+      sql`(${t.draft}->>'categoryId') is not distinct from ${t.draftCategoryId}::text`,
+    ),
+    check(
+      'food_product_published_category',
+      sql`(${t.published}->>'categoryId') is not distinct from ${t.publishedCategoryId}::text`,
+    ),
+    check(
+      'food_product_draft_photo',
+      sql`(${t.draft}->>'photoId') is not distinct from ${t.draftPhotoId}::text`,
+    ),
+    check(
+      'food_product_published_photo',
+      sql`(${t.published}->>'photoId') is not distinct from ${t.publishedPhotoId}::text`,
+    ),
+  ],
+);
+export const foodMedia = pgTable(
+  'food_media',
+  {
+    mediaId: uuid('media_id')
+      .primaryKey()
+      .references(() => mediaAsset.id, { onDelete: 'cascade' }),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    productId: uuid('product_id').notNull(),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.productId],
+      foreignColumns: [foodProduct.editionId, foodProduct.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.mediaId],
+      foreignColumns: [mediaAsset.editionId, mediaAsset.id],
+    }),
+    index('food_media_edition').on(t.editionId),
+  ],
+);
+
+export const foodSlot = pgTable(
+  'food_slot',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    data: jsonb('data').$type<import('../catering/model').FoodSlot>().notNull(),
+    startsAt: date('starts_at').notNull(),
+    endsAt: date('ends_at').notNull(),
+    status: text('status').notNull().default('draft'),
+    capacityOrders: integer('capacity_orders'),
+    capacityPortions: integer('capacity_portions'),
+    revision: integer('revision').notNull().default(0),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('food_slot_scope').on(t.editionId, t.id),
+    index('food_slot_schedule').on(t.editionId, t.status, t.startsAt),
+    check('food_slot_dates', sql`${t.endsAt}>${t.startsAt}`),
+    check('food_slot_status', sql`${t.status} in ('draft','open','closed')`),
+    check(
+      'food_slot_capacity',
+      sql`(${t.capacityOrders} is null or ${t.capacityOrders}>0) and (${t.capacityPortions} is null or ${t.capacityPortions}>0)`,
+    ),
+    check('food_slot_revision', sql`${t.revision}>=0`),
+    check('food_slot_data_status', sql`${t.data}->>'status'=${t.status}`),
+    check(
+      'food_slot_data_dates',
+      sql`(${t.data}->>'startsAt')::timestamptz=${t.startsAt} and (${t.data}->>'endsAt')::timestamptz=${t.endsAt}`,
+    ),
+    check(
+      'food_slot_data_capacity',
+      sql`(${t.data}->>'capacityOrders')::integer is not distinct from ${t.capacityOrders} and (${t.data}->>'capacityPortions')::integer is not distinct from ${t.capacityPortions}`,
+    ),
+  ],
+);
+export const foodReservation = pgTable(
+  'food_reservation',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id')
+      .notNull()
+      .references(() => edition.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    slotId: uuid('slot_id').notNull(),
+    reference: text('reference').notNull().unique(),
+    state: text('state').notNull().default('draft'),
+    note: text('note').notNull().default(''),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    inventoryReleased: boolean('inventory_released').notNull().default(false),
+    capacityReleased: boolean('capacity_released').notNull().default(false),
+    revision: integer('revision').notNull().default(0),
+    createdAt: date('created_at').notNull().defaultNow(),
+    updatedAt: date('updated_at').notNull().defaultNow(),
+    confirmedAt: date('confirmed_at'),
+    preparedAt: date('prepared_at'),
+    readyAt: date('ready_at'),
+    collectedAt: date('collected_at'),
+    collectedBy: text('collected_by'),
+    cancelledAt: date('cancelled_at'),
+  },
+  (t) => [
+    unique('food_reservation_scope').on(t.editionId, t.id),
+    unique('food_reservation_idempotency').on(t.editionId, t.userId, t.idempotencyKey),
+    foreignKey({
+      columns: [t.editionId, t.slotId],
+      foreignColumns: [foodSlot.editionId, foodSlot.id],
+    }),
+    index('food_reservation_kitchen').on(t.editionId, t.slotId, t.state),
+    index('food_reservation_owner').on(t.userId, t.editionId, t.createdAt),
+    check(
+      'food_reservation_state',
+      sql`${t.state} in ('draft','reserved','preparing','ready','collected','cancelled','no-show')`,
+    ),
+    check(
+      'food_reservation_reference',
+      sql`${t.reference} ~ '^R-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$'`,
+    ),
+    check('food_reservation_hash', sql`${t.requestHash} ~ '^[a-f0-9]{64}$'`),
+    check('food_reservation_note', sql`char_length(${t.note})<=300`),
+    check('food_reservation_revision', sql`${t.revision}>=0`),
+  ],
+);
+export const foodReservationLine = pgTable(
+  'food_reservation_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    reservationId: uuid('reservation_id').notNull(),
+    productId: uuid('product_id').notNull(),
+    variantId: uuid('variant_id'),
+    optionIds: jsonb('option_ids').$type<string[]>().notNull().default([]),
+    quantity: integer('quantity').notNull(),
+    portions: integer('portions').notNull(),
+    snapshot: jsonb('snapshot').$type<import('../catering/model').FoodLineSnapshot>().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.reservationId],
+      foreignColumns: [foodReservation.editionId, foodReservation.id],
+    }),
+    foreignKey({
+      columns: [t.editionId, t.productId],
+      foreignColumns: [foodProduct.editionId, foodProduct.id],
+    }),
+    index('food_line_stock').on(t.productId, t.variantId),
+    index('food_line_reservation').on(t.reservationId),
+    check('food_line_quantities', sql`${t.quantity} between 1 and 100 and ${t.portions}>0`),
+  ],
+);
+export const foodReservationEvent = pgTable(
+  'food_reservation_event',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    editionId: uuid('edition_id').notNull(),
+    reservationId: uuid('reservation_id').notNull(),
+    actorId: text('actor_id').notNull(),
+    action: text('action').notNull(),
+    fromState: text('from_state'),
+    toState: text('to_state').notNull(),
+    commandKey: uuid('command_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    reason: text('reason'),
+    details: jsonb('details')
+      .$type<import('../catering/model').FoodEventDetails>()
+      .notNull()
+      .default({}),
+    createdAt: date('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.editionId, t.reservationId],
+      foreignColumns: [foodReservation.editionId, foodReservation.id],
+    }),
+    unique('food_event_command').on(t.reservationId, t.commandKey),
+    index('food_event_history').on(t.reservationId, t.createdAt),
+    check('food_event_reason', sql`${t.reason} is null or char_length(${t.reason})<=500`),
+    check('food_event_hash', sql`${t.requestHash} ~ '^[a-f0-9]{64}$'`),
   ],
 );

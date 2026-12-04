@@ -48,6 +48,9 @@ const child = spawn(process.execPath, ['dist/server/entry.mjs'], {
     PAYMENTS_ENABLED: 'true',
     TICKETING_ENABLED: 'true',
     CHECK_IN_ENABLED: 'true',
+    FOOD_MENU_ENABLED: 'true',
+    FOOD_RESERVATIONS_ENABLED: 'true',
+    FOOD_KITCHEN_ENABLED: 'true',
     BADGE_EXPORTS_ENABLED: 'true', // Isolated fictional accounts only; deployment remains closed.
     NOTIFICATION_EMAILS_ENABLED: 'false',
     NOTIFICATION_WORKER_ENABLED: 'false',

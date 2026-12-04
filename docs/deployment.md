@@ -73,3 +73,9 @@ Rollback avant activation réelle, tables phase 5 encore vides : image phase 4 b
 ## Badge build assets and gate
 
 Run `npm run fonts:prepare` before PDF tests or local use. The manifest pins official Noto files and licences by commit/size/SHA-256. CI prepares them after npm ci; Docker prepares them in the build stage and copies the cache into runtime. No runtime network dependency. Cache is excluded from Git/Docker context; build recreates it. Migrations 0016/0017 add badge_template and logo integrity only, then seed the scoped permissions. Keep BADGE_EXPORTS_ENABLED absent/false; every new template also starts disabled. Never use tests/fixtures/browser-server.ts on a real database: its gates are deliberately enabled only after checking the isolated game_test name.
+
+## Lot restauration
+
+Migration 0018 additive, puis seed de food.* et du rôle catering sans anciennes attributions copiées. Aucun nouveau service, volume ou secret ; mêmes comptes runtime/migrateur et stockage média. Conserver FOOD_MENU_ENABLED, FOOD_RESERVATIONS_ENABLED, FOOD_KITCHEN_ENABLED absents/faux ; ne pas modifier les six verrous opérationnels historiques ni les paramètres de bêta/Gmail. Readiness exige le nouveau schéma, jamais une migration au démarrage.
+
+Avant application : sauvegarde chiffrée cohérente DB/médias/paramètres, restauration isolée et migrations/seed répétés avec comparaison des valeurs historiques. Après CI verte, migration manuelle puis déploiement du seul GAME dev, vérification processus/ready/HTTPS/routes fermées/persistance/logs/ressources/autres services. Rollback vers le commit badges 810520b compatible tant que restauration non activée : conserver les tables/volume, aucune restauration active ni suppression. Après opérations réelles, utiliser une image compatible avec ces réservations. Destination distante toujours différée.

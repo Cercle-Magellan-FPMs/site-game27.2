@@ -18,6 +18,9 @@ const sections = [
   <a href={`/${lang}/account/finance/`}>
     {t(lang, 'Mes paiements et billets', 'My payments and tickets')}
   </a>
+  <a href={`/${lang}/account/catering/`}>
+    {t(lang, 'Mes commandes restauration', 'My catering orders')}
+  </a>
   {sections.map(([key, fr, en]) => (
     <a
       href={key === 'overview' ? `/${lang}/account/` : `/${lang}/account/play/${key}/`}

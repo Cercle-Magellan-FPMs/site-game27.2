@@ -127,6 +127,13 @@
       "when": 1796375798546,
       "tag": "0017_plain_demogoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796389281050,
+      "tag": "0018_adorable_magneto",
+      "breakpoints": true
     }
   ]
 }

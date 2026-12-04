@@ -78,6 +78,7 @@ export async function userRecord(actor: Principal, input: unknown) {
     finance: await can('finance.read'),
     tickets: await can('checkin.read'),
     audit: await can('audit.read'),
+    catering: await can('food.read'),
   };
   if (assignmentOnly) {
     capabilities.registrations = false;
@@ -85,6 +86,7 @@ export async function userRecord(actor: Principal, input: unknown) {
     capabilities.finance = false;
     capabilities.tickets = false;
     capabilities.audit = false;
+    capabilities.catering = false;
   }
   const roleOptionsAll = capabilities.roles
     ? await db
@@ -108,7 +110,7 @@ export async function userRecord(actor: Principal, input: unknown) {
                 ? or(isNull(s.roleDefinition.tournamentId), eq(s.tournament.editionId, d.editionId))
                 : undefined
               : or(
-                  inArray(s.roleDefinition.name, ['treasurer', 'check-in']),
+                  inArray(s.roleDefinition.name, ['treasurer', 'check-in', 'catering']),
                   eq(s.tournament.editionId, d.editionId!),
                 ),
           ),
@@ -147,6 +149,35 @@ export async function userRecord(actor: Principal, input: unknown) {
       )
     : undefined;
   // Every section has its own permission and whitelist; tokens, MFA secrets and answer bodies never leave this service.
+  const cateringOrders = capabilities.catering
+    ? await db
+        .select({
+          id: s.foodReservation.id,
+          editionId: s.foodReservation.editionId,
+          editionName: s.edition.name,
+          reference: s.foodReservation.reference,
+          state: s.foodReservation.state,
+          createdAt: s.foodReservation.createdAt,
+          slot: s.foodSlot.data,
+        })
+        .from(s.foodReservation)
+        .innerJoin(s.edition, eq(s.edition.id, s.foodReservation.editionId))
+        .innerJoin(
+          s.foodSlot,
+          and(
+            eq(s.foodSlot.id, s.foodReservation.slotId),
+            eq(s.foodSlot.editionId, s.foodReservation.editionId),
+          ),
+        )
+        .where(
+          and(
+            eq(s.foodReservation.userId, d.userId),
+            d.editionId ? eq(s.foodReservation.editionId, d.editionId) : undefined,
+          ),
+        )
+        .orderBy(desc(s.foodReservation.createdAt))
+        .limit(25)
+    : null;
   const roles = capabilities.roles
     ? await db
         .select({
@@ -402,7 +433,7 @@ export async function userRecord(actor: Principal, input: unknown) {
     accounts,
     audit,
     limits: { roles: 100, overview: 25, sessions: 50, audit: 50 },
-    catering: { implemented: false },
+    catering: { implemented: true, rows: cateringOrders },
   };
 }
 

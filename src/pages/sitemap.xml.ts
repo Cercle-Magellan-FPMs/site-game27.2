@@ -4,7 +4,7 @@ export const GET: APIRoute = async ({ url }) => {
   const editions = await publicRows('edition'),
     paths: string[] = [];
   for (const lang of ['fr', 'en']) {
-    paths.push(`/${lang}/`);
+    paths.push(`/${lang}/`, `/${lang}/restauration/`);
     for (const e of editions) {
       const slug = String(e.published?.slug);
       paths.push(`/${lang}/editions/${slug}/`);

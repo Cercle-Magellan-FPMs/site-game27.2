@@ -5,6 +5,13 @@ import * as s from '../db/schema';
 import { createMailTransport } from '../notifications/transport';
 import { backendConfig } from '../config';
 export const notificationCopy = {
+  'food-reserved': ['Réservation restauration confirmée', 'Catering reservation confirmed'],
+  'food-changed': ['Réservation restauration modifiée', 'Catering reservation updated'],
+  'food-cancelled': ['Réservation restauration annulée', 'Catering reservation cancelled'],
+  'food-preparing': ['Votre commande est en préparation', 'Your order is being prepared'],
+  'food-ready': ['Votre commande est prête', 'Your order is ready'],
+  'food-collected': ['Retrait de votre commande confirmé', 'Your collection was confirmed'],
+  'food-no-show': ['Commande non retirée', 'Order not collected'],
   'amount-due': [
     'Votre récapitulatif financier est disponible',
     'Your financial summary is available',

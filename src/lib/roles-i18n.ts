@@ -5,6 +5,7 @@ export function roleLabel(lang: Language, name: string) {
     superadmin: ['Superadministrateur', 'Superadministrator'],
     comitee: ['Comité', 'Committee'],
     treasurer: ['Trésorerie', 'Treasury'],
+    catering: ['Restauration', 'Catering'],
     'check-in': ['Accueil', 'Admission'],
     'edition-creator': ['Création d’éditions', 'Edition creator'],
   };

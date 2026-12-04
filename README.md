@@ -84,3 +84,5 @@ Recherche paginée et fiche centralisée avec permissions par rubrique ; voir [u
 ## Badges imprimables
 
 Modeles par edition, selection scoped et PDF locaux : [guide des badges](docs/badges.md). Preparer les polices verifiees avec `npm run fonts:prepare`. Les exports reels restent fermes par defaut, independamment des billets et du check-in.
+
+Restauration : guide [docs/catering.md](docs/catering.md), réservations indépendantes des finances et trois verrous fermés par défaut. Implémentation en recette, état réellement déployé suivi dans docs/progress.md ; aucun menu ou allergène officiel inventé.

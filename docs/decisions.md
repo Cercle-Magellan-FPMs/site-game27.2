@@ -75,3 +75,9 @@ Visual categories never grant roles. New templates start disabled; an independen
 ## T-17 - 4 December 2026 - explicit private cache policy
 
 Middleware now marks private pages and APIs private, no-store. It previously replaced response-specific private directives with no-store (which already prohibited storage). Keep the stronger explicit policy across the real HTTP response as well as direct route tests. Readiness also checks the additive badge schema before accepting the new application version; migrations remain an explicit operator step, never a web startup action.
+
+## T-18 — 4 décembre 2026 — restauration sans finance
+
+Huit tables dédiées et UUID/FK d'édition, verrou transactionnel commun par édition pour menu/stock/créneaux/réservations. Comptage à partir des lignes et états effectivement retenus, avec libération explicite ; brouillons sans stock réservé. Instantanés et versions publiées, clés d'idempotence et révisions. Aucun appel de mutation financière, de billet ou de présence ; les prix restent descriptifs et l'éligibilité ne lit pas les paiements.
+
+Trois verrous opérateur fermés par défaut, combinés avec configuration publiée par édition. Photos dédiées utilisant le stockage existant sans donner au catering l'accès aux preuves privées du CMS. Duplication optionnelle annoncée comme structure sans photos, avec prix/stocks/validation allergènes/publication à reprendre. Aucune recette réelle ni activation déduite des tests fictifs.

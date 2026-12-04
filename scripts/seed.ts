@@ -1,3 +1,4 @@
+import { seedCateringPermissions } from '../src/server/catering/permissions';
 import { seedBadgePermissions } from '../src/server/badges/permissions';
 import { seedFinancePermissions } from '../src/server/finance/permissions';
 import { Pool } from 'pg';
@@ -106,6 +107,7 @@ try {
   await drizzle(pool, { schema: s }).transaction(importCms);
   await drizzle(pool, { schema: s }).transaction(seedFinancePermissions);
   await drizzle(pool, { schema: s }).transaction(seedBadgePermissions);
+  await drizzle(pool, { schema: s }).transaction(seedCateringPermissions);
   console.log('Seed and CMS import complete; no accounts created; existing content preserved');
 } catch {
   console.error('Seed failed');

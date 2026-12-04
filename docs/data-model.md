@@ -70,3 +70,9 @@ Montants integer en centimes, sommes calculées en entier sûr ; jamais de float
 ## Badge templates
 
 `badge_template` stores a UUID, edition UUID, name, disabled-by-default activation, optimistic revision, validated JSON configuration, timestamps and optional logo FK. JSON logo ID must equal the FK; referenced media cannot be deleted. No new participant, financial, ticket or attendance data is stored. Migrations 0016 and 0017 are additive; render/export uses existing identities and associations.
+
+## Restauration (migration 0018 en recette)
+
+Huit tables dédiées : food_configuration, food_category, food_product, food_media, food_slot, food_reservation, food_reservation_line, food_reservation_event. Identifiants UUID et FK composées édition/ressource ; unicités d'idempotence, référence courte globale, révisions et index cuisine/propriétaire/stock. food_media marque le périmètre d'un upload pour ne pas donner au catering accès à toute la médiathèque privée. La contrainte unique additive media_asset(edition_id,id) précède les nouvelles FK dans la migration.
+
+Brouillon/publication distincts pour le catalogue, versions et instantanés des lignes. Stocks et capacités recalculés depuis les réservations qui les consomment ; pas de compteur client ni de stock fictif illimité. Les commandes et événements n'ont aucune référence à une commande financière, un paiement ou un billet. Montants indicatifs en centimes nullable. Les UUID existants du socle restent inchangés.
