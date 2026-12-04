@@ -113,3 +113,27 @@ Réconciliation du backlog : USER-01 n’était pas déployé, OAuth-01 et LFT-0
 ### Validation du lot utilisateurs avant CI
 
 38 unitaires réussis ; typage 144 fichiers sans diagnostic ; build Astro réussi ; audit npm de production : zéro vulnérabilité connue au contrôle. Nouvelle sauvegarde chiffrée cohérente DB/médias/paramètres réussie, restauration isolée puis migrations déjà appliquées/seed idempotent : empreintes historiques inchangées. Aucun média utilisateur à restaurer dans l’archive actuelle ; une sonde privée de persistance sera contrôlée au redéploiement. Ressources préalables : 6 409 Mio disponibles, 17 Go de disque libres (41 % occupé), dix services à 1/1. Aucun changement de schéma nécessaire. Le contrôle visuel desktop a conduit à une grille de filtres compacte ; les quatre parcours FR/EN mobile/desktop sont revérifiés après cette modification CSS. CI et livraison restent à confirmer.
+
+## MEDIA-01 - televersement integre - preparation du lot
+
+Un composant client commun remplace les selecteurs de references seuls dans les formulaires CMS. Upload prive, perimetre du tournoi existant, alt FR/EN, progression reelle et etape de traitement, apercu, retrait/reutilisation et erreur conservant la saisie. Pas de publication implicite, migration ou service.
+
+38 unitaires et typage 145 fichiers sans diagnostic ; build Astro reussi. Suite complete : 40 Playwright reussis apres correction d'une interaction possible avec l'ancien formulaire pendant sa sauvegarde (formulaire inert jusqu'a la reponse serveur). Quatre parcours CMS FR/EN mobile/desktop reussis ensuite avec ajout du PDF : contenu invalide refuse, retry, image et PDF prives, references conservees au rechargement du brouillon, retrait et selection dans la bibliotheque. Requete volontairement retardee : progression pending, aucune reference ni reussite prematuree, sauvegarde bloquee pendant le transfert. Axe et controle d'overflow inclus. Les captures n'utilisent que les comptes fictifs.
+
+Une premiere execution du nouveau test trouvait deux champs d'alt dans la mediatheque (formulaire d'ajout et carte du fichier existant) ; selecteur de test restreint au formulaire d'ajout. Aucun assouplissement d'assertion de securite. Les tests backend existants de conversion PDF, EXIF, portees et references restent applicables ; aucun service serveur modifie dans ce lot. CI et deploiement restent a effectuer.
+
+### USER-01 deployed - 4 December 2026
+
+Commit f9e2ce27466407e5bd9e7d94365725ea3a9f4486; Quality CI 47300076231 successful, including PostgreSQL, backup restore, Playwright and Docker. Dokploy deployment PzUawM09vEwGiQcZW1siv done on the existing GAME dev app only. No schema migration. All original values in the 43 preservation tables unchanged; runtime/migrator remain non-superusers. Application configuration, Gmail, keys, media mount and operational gates preserved; signup/collection remain as authorised.
+
+Node user, container healthy/running, four startup log lines and no errors. HTTPS /health and /ready 200; anonymous private APIs refused. 32 FR/EN mobile/desktop pages and 11 static assets passed accessibility, overflow and HTTP/script-error checks. Generated private media probe survived container replacement and was removed. Nine other service specs/images unchanged, all ten services 1/1.
+
+During public verification: app 123.1 MiB / CPU 9.57%, DB 61.69 MiB / CPU 1.52%, VM 6250 MiB available, swap unused, disk 44% occupied / 16 GB free. No new service, network or production change. Authenticated actions were verified on isolated PostgreSQL and in CI with fictional accounts and simulated SMTP, without altering real accounts on dev.
+
+The local API reader initially treated Dokploy's empty successful deploy response as an error. Deployment status was checked before any retry; the request had been accepted. Reader corrected; no duplicate deployment requested. Next lot MEDIA-01 remains separate.
+
+### MEDIA-01 validation before CI
+
+Full 40-browser regression suite passed after the save interaction correction; four extended FR/EN mobile/desktop CMS scenarios with PDF then passed. Final type check: 146 files, no diagnostic; 38 unit tests passed. No backend/schema/dependency changes, existing 89 PostgreSQL integration checks retained for CI. Inline images/PDF, invalid content, retry, pending progression, save lock, private access, reuse/removal and axe are covered. Uploaded files remain private until the established approval/publication flow. Backup, CI and dev deployment pending.
+
+Fresh MEDIA-01 backup/restore passed: encrypted DB, media and app parameters, all original preservation fingerprints unchanged after isolated restore and idempotent seed. Current dev commit f9e2ce2, healthy; 6271 MiB available and 16 GB disk free before this lot. No active DB migration required. Auto Deploy checked again: only GAME dev targets this repository, disabled.

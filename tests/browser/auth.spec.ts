@@ -1,3 +1,4 @@
+import { testPdf } from '../fixtures/pdf';
 import { baseRoles, resourceIds } from '../../src/server/db/resource-ids';
 import sharp from 'sharp';
 import AxeBuilder from '@axe-core/playwright';
@@ -501,6 +502,138 @@ for (const language of ['fr', 'en'])
       .locator('.cms-editor')
       .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
       .click();
+    await expect(page.locator('.cms-editor h2')).toHaveText(
+      fr ? 'Modifier le brouillon' : 'Edit draft',
+    );
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: '#42e1dd' },
+    })
+      .png()
+      .toBuffer();
+    const logoPicker = page.locator('[data-media-field=logo]');
+    await logoPicker.locator('summary').click();
+    await logoPicker.locator('input[type=file]').setInputFiles({
+      name: 'invalid.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('not an image'),
+    });
+    await logoPicker
+      .getByLabel(fr ? 'Texte alternatif FR' : 'Alternative text FR', { exact: true })
+      .fill('Logo fictif');
+    await logoPicker
+      .getByLabel(fr ? 'Texte alternatif EN' : 'Alternative text EN', { exact: true })
+      .fill('Fictional logo');
+    await logoPicker
+      .getByRole('button', { name: fr ? 'Téléverser en privé' : 'Upload privately', exact: true })
+      .click();
+    await expect(logoPicker.locator('[role=status]')).toHaveAttribute('data-state', 'error');
+    await expect(logoPicker.locator('select')).toHaveValue('');
+    await expect(
+      logoPicker.getByLabel(fr ? 'Texte alternatif FR' : 'Alternative text FR', { exact: true }),
+    ).toHaveValue('Logo fictif');
+    await logoPicker
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'inline.png', mimeType: 'image/png', buffer: png });
+    let releaseUpload!: () => void;
+    const uploadGate = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
+    await page.route(
+      '**/api/cms/media?*',
+      async (route) => {
+        await uploadGate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const inlineResponse = page.waitForResponse(
+      (r) => r.url().includes('/api/cms/media?') && r.request().method() === 'POST',
+    );
+    await logoPicker
+      .getByRole('button', { name: fr ? 'Téléverser en privé' : 'Upload privately', exact: true })
+      .click();
+    try {
+      await expect(logoPicker.locator('progress')).toBeVisible();
+      await expect(logoPicker.locator('[role=status]')).toHaveAttribute('data-state', 'pending');
+      await page
+        .locator('.cms-editor')
+        .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+        .click();
+      await expect(page.locator('[data-cms-editor-feedback]')).toContainText(
+        fr ? 'Attendez la fin' : 'Wait for the upload',
+      );
+      await expect(logoPicker.locator('select')).toHaveValue('');
+    } finally {
+      releaseUpload();
+    }
+    const uploaded = await inlineResponse;
+    expect(uploaded.status()).toBe(200);
+    const inlineAsset = await uploaded.json();
+    expect(inlineAsset.tournamentId).toBeTruthy();
+    await expect(logoPicker.locator('[role=status]')).toHaveAttribute('data-state', 'success');
+    await expect(logoPicker.locator('select')).toHaveValue('/media/' + inlineAsset.id);
+    await expect(logoPicker.locator('img')).toBeVisible();
+    expect((await request.get(base + '/media/' + inlineAsset.id)).status()).toBe(404);
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(logoPicker.locator('select')).toHaveValue('/media/' + inlineAsset.id);
+    await logoPicker
+      .getByRole('button', { name: fr ? 'Retirer du brouillon' : 'Remove from draft', exact: true })
+      .click();
+    await expect(logoPicker.locator('select')).toHaveValue('');
+    await logoPicker.locator('select').selectOption('/media/' + inlineAsset.id);
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(logoPicker.locator('select')).toHaveValue('/media/' + inlineAsset.id);
+    const documents = page
+      .locator('.cms-editor')
+      .getByRole('group', { name: 'Documents', exact: true });
+    await documents
+      .getByRole('button', { name: fr ? 'Ajouter un \u00e9l\u00e9ment' : 'Add item', exact: true })
+      .click();
+    await documents.locator('[data-field=label] textarea').first().fill('Document fictif');
+    await documents.locator('[data-field=label] textarea').last().fill('Fictional document');
+    const documentPicker = documents.locator('[data-media-field=document]');
+    await documentPicker.locator('summary').click();
+    await documentPicker
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'rules.pdf', mimeType: 'application/pdf', buffer: testPdf() });
+    await documentPicker
+      .getByLabel(fr ? 'Texte alternatif FR' : 'Alternative text FR', { exact: true })
+      .fill('Document fictif');
+    await documentPicker
+      .getByLabel(fr ? 'Texte alternatif EN' : 'Alternative text EN', { exact: true })
+      .fill('Fictional document');
+    const pdfResponse = page.waitForResponse(
+      (r) => r.url().includes('/api/cms/media?') && r.request().method() === 'POST',
+    );
+    await documentPicker
+      .getByRole('button', {
+        name: fr ? 'T\u00e9l\u00e9verser en priv\u00e9' : 'Upload privately',
+        exact: true,
+      })
+      .click();
+    const pdfUpload = await pdfResponse;
+    expect(pdfUpload.status()).toBe(200);
+    const pdfAsset = await pdfUpload.json();
+    expect(pdfAsset.mime).toBe('application/pdf');
+    await expect(documentPicker.locator('select')).toHaveValue('/media/' + pdfAsset.id);
+    expect((await request.get(base + '/media/' + pdfAsset.id)).status()).toBe(404);
+    await page
+      .locator('.cms-editor')
+      .getByRole('button', { name: fr ? 'Enregistrer le brouillon' : 'Save draft', exact: true })
+      .click();
+    await expect(documentPicker.locator('select')).toHaveValue('/media/' + pdfAsset.id);
+    await page.screenshot({ path: testInfo.outputPath('cms-inline-media.png'), fullPage: true });
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+        .violations,
+    ).toEqual([]);
     await page
       .getByRole('button', {
         name: fr ? 'Construire le formulaire d’inscription' : 'Build registration form',
@@ -522,19 +655,15 @@ for (const language of ['fr', 'en'])
       fr ? 'Version publiée' : 'Published version',
     );
     await page.goto(`/${language}/admin/cms/media/?editionId=${editionId}`);
-    const sharp = (await import('sharp')).default;
-    const png = await sharp({
-      create: { width: 16, height: 16, channels: 3, background: '#42e1dd' },
-    })
-      .png()
-      .toBuffer();
     await page
       .locator('input[type=file]')
       .setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: png });
     await page
+      .locator('[data-cms-list] > form')
       .getByLabel(fr ? 'Texte alternatif FR' : 'Alternative text FR', { exact: true })
       .fill('Fixture');
     await page
+      .locator('[data-cms-list] > form')
       .getByLabel(fr ? 'Texte alternatif EN' : 'Alternative text EN', { exact: true })
       .fill('Fixture');
     const upload = page.waitForResponse(

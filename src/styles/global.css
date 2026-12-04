@@ -1406,3 +1406,23 @@ button[aria-busy='true']::before {
 [data-user-filter] select {
   max-width: 100%;
 }
+
+.cms-media-preview {
+  object-fit: contain;
+  max-width: 100%;
+  background: var(--color-dark, #00040b);
+}
+.cms-media-drop {
+  border: 1px dashed #42e1dd;
+  padding: 1rem;
+  margin-block: 1rem;
+}
+.cms-media-drop[data-dragging='true'] {
+  outline: 2px solid #52dfae;
+}
+.cms-media-picker progress {
+  width: 100%;
+}
+.cms-media-picker [role='status'] {
+  overflow-wrap: anywhere;
+}

@@ -23,3 +23,13 @@ Voir backup-restore.md. La base contient les références, le volume les octets 
 ## Avatars personnels
 
 Les avatars sont des WebP 256 × 256 détenus par profile.avatar_key, sur le même volume persistant, avec clés UUID générées. Leur téléversement/suppression ne passe pas par les permissions CMS ; seules les routes personnelles déduisent le propriétaire depuis la session. Ils ne sont jamais listés dans la médiathèque ou les galeries. Lecture authentifiée uniquement, sans cache public. Les mêmes archives chiffrées du volume incluent leurs octets ; préserver les références DB lors de la restauration et prendre en compte les avatars lors des futures purges. Détails et recette dans community-identity.md.
+
+## Médias depuis les formulaires CMS
+
+Les champs affiche, logo, illustration et documents disposent d'un sélecteur de médiathèque avec aperçu, retrait du brouillon et ajout/remplacement depuis le même écran. Les documents filtrent les PDF, les visuels les images ; les preuves restent exclues. Une édition doit d'abord être enregistrée pour recevoir des médias. Un tournoi existant crée les nouveaux fichiers dans son propre périmètre ; les fichiers communs d'édition peuvent être référencés selon les contrôles existants.
+
+Sélecteur de fichier au clavier et dépôt par glisser-déposer, textes alternatifs FR/EN, limite de 10 Mo avant transfert et contrôle réel serveur. La progression distingue transfert et traitement ; aucun succès avant réponse serveur. Une erreur conserve les textes et le fichier choisi pour réessayer. Les sauvegardes sont bloquées pendant les transferts ; la sortie du navigateur signale les opérations en cours.
+
+Les nouveaux médias restent privés et ne deviennent publics ni par téléversement ni par simple sélection : enregistrer le brouillon, puis approuver les droits et publier dans la médiathèque avant la publication du contenu. Retirer un média du brouillon ne supprime pas le fichier ni ses autres références. Les médias privés ajoutés puis abandonnés restent administrables dans la médiathèque ; leur suppression utilise les contrôles de références existants. Aucun stockage du fichier dans Git ni service supplémentaire.
+
+Recette automatisée : refus d'un fichier au contenu invalide, réessai, upload privé scoped tournoi, progression, refus de sauvegarde pendant le transfert, aperçu, enregistrement/réutilisation/retrait, anonymes refusés, FR/EN mobile/desktop et axe. Les contrôles serveur d'optimisation et d'isolation existants restent couverts par la suite PostgreSQL.

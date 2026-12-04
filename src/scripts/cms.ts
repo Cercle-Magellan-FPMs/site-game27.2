@@ -1,3 +1,4 @@
+import { mediaPicker } from './cms-media-picker';
 import { guardForm, markSaved, allowDiscard, setFeedback, lockFields } from './form-feedback';
 import { fieldsFor, localDate, zonedDate, type Field } from '../lib/cms-fields';
 import { messages, genericError, text } from './account';
@@ -131,6 +132,7 @@ let context: any,
   state = '',
   media: any[] = [],
   scopedTournament = '';
+let editorTournament = '';
 let mediaTotal = 0,
   mediaCategory = '',
   mediaVisibility = '';
@@ -150,6 +152,31 @@ function editorField(
   readers: Map<string, () => any>,
 ) {
   const title = document.documentElement.lang === 'en' ? spec.en : spec.fr;
+  if (spec.type === 'asset') {
+    const document = spec.key === 'url';
+    const picker = mediaPicker({
+      title,
+      value: value || '',
+      editionId: newEditionDraft ? '' : editionId,
+      tournamentId: editorTournament || undefined,
+      document,
+      category: document
+        ? 'document'
+        : spec.key === 'poster'
+          ? 'poster'
+          : spec.key === 'logo'
+            ? 'logo'
+            : 'illustration',
+      choices: media,
+      canUpload: has('media.manage', editorTournament || undefined),
+      onUpload: (asset) => {
+        if (!media.some((m) => m.id === asset.id)) media.push(asset);
+      },
+    });
+    parent.append(picker.element);
+    readers.set(spec.key, picker.read);
+    return;
+  }
   if (spec.type === 'pair') {
     const group = el('fieldset');
     group.dataset.field = spec.key;
@@ -307,19 +334,7 @@ function editorField(
       })),
       value || spec.options?.[0],
     );
-  else if (spec.type === 'asset') {
-    const choices = [
-      { value: '', label: label('Aucun média', 'No media') },
-      ...media
-        .filter((m) => m.category !== 'proof')
-        .map((m) => ({
-          value: '/media/' + m.id,
-          label: (m.alt?.fr || m.id) + (m.public ? '' : ' · ' + label('privé', 'private')),
-        })),
-    ];
-    if (value && !choices.some((c) => c.value === value)) choices.push({ value, label: value });
-    input = select(choices, value || '');
-  } else
+  else
     input = textInput(
       spec.type === 'date' ? localDate(value, zone()) : value,
       spec.type === 'checkbox'
@@ -353,6 +368,7 @@ function editorField(
   );
 }
 let tierChoices: any[] = [];
+let newEditionDraft = false;
 async function loadMedia() {
   if (!has('media.manage', scopedTournament || undefined)) {
     media = [];
@@ -424,6 +440,9 @@ async function edit(row?: any, newKind = kind) {
   const target = root!.querySelector('[data-cms-editor]')!;
   if (!allowDiscard(target)) return;
   target.replaceChildren();
+  newEditionDraft = newKind === 'edition' && !row;
+  editorTournament =
+    newKind === 'tournament' ? row?.id || '' : row?.tournamentId || scopedTournament;
   await loadMedia();
   const data = structuredClone({ ...blank(newKind), ...row?.draft });
   tierChoices = [];
@@ -504,6 +523,17 @@ async function edit(row?: any, newKind = kind) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (save.disabled) return;
+    if (Number(form.dataset.mediaBusy || 0)) {
+      report(
+        'error',
+        label(
+          'Attendez la fin du téléversement avant de sauvegarder.',
+          'Wait for the upload to finish before saving.',
+        ),
+      );
+      return;
+    }
+    form.inert = true;
     save.disabled = true;
     save.setAttribute('aria-busy', 'true');
     report('pending', label('Enregistrement en cours…', 'Saving…'));
@@ -537,6 +567,7 @@ async function edit(row?: any, newKind = kind) {
       notify(e);
     } finally {
       unlock();
+      form.inert = false;
       save.disabled = false;
       save.removeAttribute('aria-busy');
     }

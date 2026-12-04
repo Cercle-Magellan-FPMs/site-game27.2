@@ -11,12 +11,12 @@ Référence normative : [goal.md](goal.md), [AGENTS.md](../AGENTS.md), [decision
 | ID-01    | P0       | Username unique, pseudo, migration, découvrabilité                                                    | BASE-01                  | DEPLOYED     |
 | ID-02    | P1       | Avatars locaux, profil et stockage sécurisé                                                           | ID-01                    | DEPLOYED     |
 | ID-03    | P1       | Recherche, invitations par username et identité cohérente                                             | ID-01, ID-02             | DEPLOYED     |
-| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | VERIFIED      |
+| USER-01  | P1       | Liste, recherche, filtres, fiche utilisateur et actions scoped                                        | ID-01                    | DEPLOYED      |
 | USER-02  | P1       | Étude Better Auth et vrais comptes sans email, récupération et MFA                                    | BASE-01, ID-01, EXT-10   | BLOCKED      |
 | OAUTH-01 | P1       | Discord OAuth, liaison/dissociation sécurisée                                                         | ID-01                    | TODO          |
 | OAUTH-02 | P1       | Sources pseudo/avatar, cache, synchro, panel et erreurs                                               | OAUTH-01, ID-02          | TODO         |
 | OAUTH-03 | P2       | Recette OAuth réelle avec application dev                                                             | OAUTH-01–02, EXT-01      | TODO         |
-| MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | TODO         |
+| MEDIA-01 | P1       | Upload intégré aux formulaires et réutilisation médiathèque                                           | UX-02                    | VERIFIED      |
 | BADGE-01 | P1       | Modèles, permissions, sélection et déduplication                                                      | ID-01–02, MEDIA-01       | TODO         |
 | BADGE-02 | P1       | PDF individuel/lot, dimensions, QR facultatif et réimpression                                         | BADGE-01                 | TODO         |
 | BADGE-03 | P2       | Recette papier, dimensions porte-badges et scan                                                       | BADGE-02, EXT-05         | TODO         |
